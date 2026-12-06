@@ -52,7 +52,7 @@
   a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
   .badge.bu { background:#78909c; color:#fff; } tr.unavail td { opacity:.5; }
   .draftbox { margin:6px 0 12px; padding:8px 10px; background:#f3f6fa; border-radius:8px; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .tablewrap { overflow-x:auto; } td.best { background:#e8f5e9; }
+  .tablewrap { overflow-x:auto; } td.best { background:#e8f5e9; } td.src { outline:2px solid var(--accent); outline-offset:-2px; }
   tr.gap td { font-size:12px; color:var(--mute); border-bottom:none; padding-top:12px; font-style:italic; }
   tr.pref-1 td { background:#e8f5e9; } tr.pref-2 td { background:#fff8e1; }
   .badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; text-transform:uppercase; letter-spacing:.03em; }
@@ -391,7 +391,11 @@ const DRAFT_KEY = "vb-drafted-v1";
 // key -> "me" (I drafted them) or "other" (someone else did). Map order = pick order. Older saves were plain arrays of keys.
 let drafted = new Map();
 try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (s) drafted = new Map(Array.isArray(s) ? s.map(k => [k, "other"]) : s); } catch (e) {}
-const saveDrafted = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify([...drafted])); } catch (e) {} };
+// Which position list I clicked the player from when drafting them (none if it was the search bar / roster).
+const SRC_KEY = "vb-draft-source-v1";
+let draftSource = new Map(); try { draftSource = new Map(JSON.parse(localStorage.getItem(SRC_KEY)) || []); } catch (e) {}
+let openSource = null;   // position list the open pop-up was opened from
+const saveDrafted = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify([...drafted])); localStorage.setItem(SRC_KEY, JSON.stringify([...draftSource])); } catch (e) {} };
 // Anyone already on a team is not eligible, and anyone marked drafted is gone from the pool.
 const isAvailable = p => !p.team && !drafted.has(p.key);
 function updateDraftNote() {
@@ -425,18 +429,19 @@ function renderRoster() {
       <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
-      ${st.map(x => `<td class="num${x.pos === best.pos ? " best" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
+      ${st.map(x => `<td class="num${x.pos === best.pos ? " best" : ""}${x.pos === draftSource.get(p.key) ? " src" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
       <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
   }).join("");
   box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
     <div class="tablewrap"><table>${head}${rows}</table></div>
-    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score.</div></section>`;
+    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = best fit; outlined = the list I drafted them from (none if it was the search bar).</div></section>`;
 }
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
 let calc = null;       // latest scaling info from renderResults
 
-function selectPlayer(i) {
+function selectPlayer(i, src = null) {
+  openSource = i === null ? null : src;
   selected = i;
   $("search").value = i === null ? "" : players[i].name;
   renderCard();
@@ -526,15 +531,17 @@ $("sresults").addEventListener("mousedown", e => { const d = e.target.closest("d
 document.addEventListener("click", e => { if (!e.target.closest(".search")) $("sresults").hidden = true; });
 $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard" || e.target.classList.contains("backdrop")) selectPlayer(null); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
-["results", "roster"].forEach(id => $(id).addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); }));
+$("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i, a.closest("section.card").querySelector("h2").textContent); });
+$("roster").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 $("playerCard").addEventListener("click", e => {
   const b = e.target.closest(".draftBtn"); if (!b) return;
   const p = players[+b.dataset.i]; if (!p || p.team) return;
   drafted.delete(p.key);                       // delete first so a re-pick lands at the end of my pick order
-  if (b.dataset.by) drafted.set(p.key, b.dataset.by);
+  draftSource.delete(p.key);
+  if (b.dataset.by) { drafted.set(p.key, b.dataset.by); if (openSource) draftSource.set(p.key, openSource); }
   saveDrafted(); renderResults();
 });
-$("clearDrafted").addEventListener("click", () => { if (confirm("Clear every player marked as drafted?")) { drafted.clear(); saveDrafted(); renderResults(); } });
+$("clearDrafted").addEventListener("click", () => { if (confirm("Clear every player marked as drafted?")) { drafted.clear(); draftSource.clear(); saveDrafted(); renderResults(); } });
 matrixSource = matrixSourceInit;
 renderMatrix();
 </script>
