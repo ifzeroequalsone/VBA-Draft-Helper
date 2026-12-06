@@ -89,7 +89,7 @@
 
   /* Row states */
   tr.pref-1 td { background:var(--success-bg); } tr.pref-2 td { background:#fff8e1; }
-  td.best { background:var(--success-bg); } td.src { outline:2px solid var(--accent); outline-offset:-2px; }
+  td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; } td.src { outline:2px solid var(--accent); outline-offset:-2px; }
   tr.below td { border-top:2px solid var(--error); border-bottom:2px solid var(--error); }
   tr.below td:first-child { border-left:2px solid var(--error); } tr.below td:last-child { border-right:2px solid var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
@@ -488,12 +488,12 @@ function renderRoster() {
       <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
-      ${st.map(x => `<td class="num${x.pos === best.pos ? " best" : ""}${x.pos === draftSource.get(p.key) ? " src" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
+      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}${x.pos === draftSource.get(p.key) ? " src" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
       <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
   }).join("");
   box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
     <div class="tablewrap"><table>${head}${rows}</table></div>
-    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = best fit; outlined = the list I drafted them from (none if it was the search bar).</div></section>`;
+    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = primary position, amber = secondary; outlined = the list I drafted them from (none if it was the search bar).</div></section>`;
 }
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
