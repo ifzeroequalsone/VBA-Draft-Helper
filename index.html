@@ -89,7 +89,7 @@
 
   /* Row states */
   tr.pref-1 td { background:var(--success-bg); } tr.pref-2 td { background:#fff8e1; }
-  td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; } td.src { outline:2px solid var(--accent); outline-offset:-2px; }
+  td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; }
   tr.below td { border-top:2px solid var(--error); border-bottom:2px solid var(--error); }
   tr.below td:first-child { border-left:2px solid var(--error); } tr.below td:last-child { border-right:2px solid var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
@@ -478,22 +478,22 @@ function renderRoster() {
     standing[pos] = new Map(list.map((r, j) => [r.i, { rank: j + 1, s: r.s }]));
   }
   const short = s => s.slice(0, 3);
-  const head = `<tr><th></th><th>Player</th><th>Listed</th><th class="num">Overall</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
+  const head = `<tr><th></th><th>Player</th><th>Role</th><th class="num">Overall</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
   const rows = picks.map((p, i) => {
     const v = calc.view[p.idx];
     const st = poss.map(pos => ({ pos, ...standing[pos].get(p.idx) }));
     const best = st.reduce((a, b) => (b.rank < a.rank ? b : a));
     const orank = p.overall === null ? "" : ` <span class="raw">#${1 + players.filter(q => q.overall !== null && q.overall > p.overall).length}</span>`;
-    return `<tr><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}">${esc(p.name)}</a></td>
-      <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td>
+    return `<tr><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a></td>
+      <td><select class="role" data-key="${esc(p.key)}"><option value="">–</option>${poss.map(pos => `<option value="${esc(pos)}"${pos === draftSource.get(p.key) ? " selected" : ""}>${esc(pos)}</option>`).join("")}</select></td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
-      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}${x.pos === draftSource.get(p.key) ? " src" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
+      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
       <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
   }).join("");
   box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
     <div class="tablewrap"><table>${head}${rows}</table></div>
-    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = primary position, amber = secondary; outlined = the list I drafted them from (none if it was the search bar).</div></section>`;
+    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = primary position, amber = secondary. Role defaults to the list I drafted them from; change it any time.</div></section>`;
 }
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
@@ -592,6 +592,7 @@ $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard"
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
 $("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i, a.closest("section.card").querySelector("h2").textContent); });
 $("roster").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
+$("roster").addEventListener("change", e => {  const s = e.target.closest("select.role"); if (!s) return;  s.value ? draftSource.set(s.dataset.key, s.value) : draftSource.delete(s.dataset.key);  saveDrafted();});
 $("playerCard").addEventListener("click", e => {
   const b = e.target.closest(".draftBtn"); if (!b) return;
   const p = players[+b.dataset.i]; if (!p || p.team) return;

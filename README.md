@@ -26,4 +26,4 @@ Players whose listed Primary/Secondary position matches a card are highlighted (
 ## Drafting
 In a player's pop-up, "I drafted them" (a pick of yours) or "Mark as drafted (someone else)" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too.
 
-Players you mark with "I drafted them" are also compiled, in pick order, in a "My draft picks" list under the search bar.
+Players you mark with "I drafted them" are also compiled, in pick order, in a "My draft picks" list under the search bar. Each has a Role dropdown that defaults to the position list you drafted them from (blank if drafted via search) and can be changed.
