@@ -19,6 +19,6 @@ The card also shows the sheet's overall `Rating` column when present. Normalizat
 
 Search for a player (or click a name in any list) to open their card: raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
 
-A cut-off rating (compared against the raw, non-normalized position score) outlines players below it in red with a "Below the line" tag.
+A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag.
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).

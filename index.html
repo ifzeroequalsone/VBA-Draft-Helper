@@ -90,7 +90,7 @@
       <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select>
       as the reference</label>
     <label><input id="normCap" type="checkbox" checked> cap at the top of the scale</label> <span class="tag" id="normNote"></span>
-    <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(raw, non-normalized score)</span></label>
+    <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(compared to the sheet's overall Rating)</span></label>
     <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
     <label><input id="showSkills" type="checkbox"> show skill ratings</label>
     <label><input id="showPrimary" type="checkbox" checked> show listed position</label>
@@ -307,6 +307,7 @@ function renderResults() {
   const scale = (s, v) => v === null ? null : (on && cap ? Math.min(v * k[s], target) : v * k[s]);
   const view = players.map(p => ({ ...p, skills: Object.fromEntries(SKILLS.map(s => [s, scale(s, p.skills[s])])) }));
   calc = { view, on, useCut, cut, ref, capped, target };
+  if (useCut && players.every(p => p.overall === null)) setStatus("A cut-off is set, but the sheet has no overall \"Rating\" column to compare against.", "warn");
   const cappedTxt = SKILLS.filter(s => capped[s]).map(s => `${s} ${capped[s]}`).join(", ");
   $("normNote").textContent = on ? "(capped above the reference: " + (cappedTxt || "none") + ")" : "";
   el.innerHTML = Object.keys(matrix).map(pos => {
@@ -321,10 +322,10 @@ function renderResults() {
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.raw < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
-      <td class="num score">${r.s.toFixed(2)}${useCut && on ? `<div class="raw">raw ${r.raw.toFixed(2)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
+      <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("");
 renderCard();
@@ -388,14 +389,14 @@ function renderCard() {
     const w = matrix[pos], mine = score(v, w);
     const me = { name: v.name, s: mine, raw: score(p, w) };
     const rank = 1 + calc.view.filter((q, i) => rankCmp({ name: q.name, s: score(q, w), raw: score(players[i], w) }, me) < 0).length;
-    const raw = score(p, w), pl = prefLevel(p, pos), below = calc.useCut && raw < calc.cut;
-    return `<tr><td>${esc(pos)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}</td>
+    const raw = score(p, w), pl = prefLevel(p, pos);
+    return `<tr><td>${esc(pos)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}</td>
       <td class="num">${raw.toFixed(2)}</td><td class="num">${mine.toFixed(2)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
   box.innerHTML = `<section class="card pcard"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
     <div class="formula">${listed ? `Listed: ${listed}` : ""}</div>
-    ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span></div>` : ""}
+    ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}
     <div class="pc-grid">
       <table><tr><th>Skill</th><th class="num">Raw</th><th class="num">${calc.on ? "Scaled" : "Scaled (off)"}</th></tr>${skillRows}</table>
       <table><tr><th>Position</th><th class="num">Raw score</th><th class="num">Scaled score</th><th class="num">Rank</th></tr>${posRows}</table>
