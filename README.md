@@ -13,6 +13,8 @@ Player sheet needs a `Name` column plus skill columns (`Serving`, `Pass/Set` or 
 
 If nobody in the top N lists a card's position as primary or secondary, the best-rated player who does is added below the list with their true rank.
 
+Ties in the scaled score are broken by the raw score (alphabetical only if those tie too).
+
 The card also shows the sheet's overall `Rating` column when present. Normalization uses each skill's 99th percentile (or highest / 95th) as the reference and caps ratings above it, so a few outliers (e.g. Attacking) do not squash everyone else; the note beside the setting lists how many players were capped per skill.
 
 Search for a player (or click a name in any list) to open their card: raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
