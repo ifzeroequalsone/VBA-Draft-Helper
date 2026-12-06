@@ -11,7 +11,7 @@ Player sheet needs a `Name` column plus skill columns (`Serving`, `Pass/Set` or 
 ## Scoring
 `score = Σ(weight × skill) / Σ(weights)` per position, so scores stay on the same scale as the ratings. By default each skill is first rescaled so its highest rating in the data equals 7 (configurable). If the data has a single combined `Pass/Set` column, it feeds both the Passing and Setting weights.
 
-If nobody in the top N lists a card's position as primary or secondary, the best-rated player who does is added below the list with their true rank.
+If a list has fewer than the chosen number of primary/secondary players for its position (default 1), the next best-rated available players who list it are added below the list with their true ranks.
 
 Ties in the scaled score are broken by the raw score (alphabetical only if those tie too).
 

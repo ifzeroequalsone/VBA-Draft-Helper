@@ -98,6 +98,7 @@
     <label><input id="normCap" type="checkbox"> cap at the top of the scale</label> <span class="tag" id="normNote"></span>
     <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(compared to the sheet's overall Rating)</span></label>
     <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
+    <label>make sure each list has at least <input id="minPref" type="number" min="0" max="20" value="1"> primary/secondary players (adds the next best below the top)</label>
     <span class="tag" id="draftNote"></span> <button id="clearDrafted" hidden>Clear drafted</button>
     <label><input id="showSkills" type="checkbox"> show skill ratings</label>
     <label><input id="showPrimary" type="checkbox" checked> show listed position</label>
@@ -302,7 +303,7 @@ const rankCmp = (a, b) => Math.abs(b.s - a.s) > EPS ? b.s - a.s : Math.abs(b.raw
 function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
-  const el = $("results");
+  const el = $("results"), minPref = Math.max(0, parseInt($("minPref").value, 10) || 0);
   updateDraftNote();
   if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); return; }
   const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
@@ -329,15 +330,15 @@ function renderResults() {
     // The visible list is the top N of whoever is still available.
     const all = everyone.filter(r => isAvailable(r.p));
     const ranked = all.slice(0, n);
-    // Nobody in the top N lists this position? Add the best-rated available player who does, at the bottom.
-    let extra = null;
-    if (!ranked.some(r => prefLevel(r.p, pos))) { const j = all.findIndex((r, i) => i >= n && prefLevel(r.p, pos)); if (j >= 0) extra = all[j]; }
-    const rows = extra ? [...ranked, extra] : ranked;
+    // Fewer than minPref players in the top N list this position? Add the next best-rated available ones who do, at the bottom.
+    const have = ranked.filter(r => prefLevel(r.p, pos)).length;
+    const extras = have < minPref ? all.slice(n).filter(r => prefLevel(r.p, pos)).slice(0, minPref - have) : [];
+    const rows = [...ranked, ...extras];
     const top = ranked.length ? ranked[0].s : 1;
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary or secondary) in the top ${n}.` : `No ${esc(pos)} (primary or secondary) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" : "one who lists it"}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
@@ -504,7 +505,7 @@ $("matrix").addEventListener("input", e => {
 $("resetMatrix").addEventListener("click", () => {
   matrix = structuredClone(DEFAULT_MATRIX); matrixSource = "default"; saveMatrix(); renderMatrix(); renderResults();
 });
-["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","minPref","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
