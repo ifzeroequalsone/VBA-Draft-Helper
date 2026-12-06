@@ -22,3 +22,6 @@ Search for a player (or click a name in any list) to open their card in a pop-up
 A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag.
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).
+
+## Drafting
+In a player's pop-up, "Mark as drafted" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too. "Show drafted / on-a-team players" shows them again, dimmed and tagged.
