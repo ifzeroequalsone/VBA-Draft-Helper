@@ -87,11 +87,14 @@
   .raw { font-size:.72rem; color:var(--mute); font-weight:400; }
   a.pname { cursor:pointer; font-weight:600; color:var(--brand); } a.pname:hover { color:var(--accent); text-decoration:underline; }
 
+  /* One row height everywhere: no wrapping in the lists or the picks table (they scroll sideways instead) */
+  #results td, #roster td { height:60px; vertical-align:middle; white-space:nowrap; }
+  #results tr.gap td { height:auto; white-space:normal; }
+  #results .card, #roster .card { overflow-x:auto; }
   /* Row states */
   tr.pref-1 td { background:var(--success-bg); } tr.pref-2 td { background:#fff8e1; }
   td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; }
-  tr.below td { border-top:2px solid var(--error); border-bottom:2px solid var(--error); }
-  tr.below td:first-child { border-left:2px solid var(--error); } tr.below td:last-child { border-right:2px solid var(--error); }
+/* red outline drawn inside the cell so flagged rows keep the same height */  tr.below td { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error); }  tr.below td:first-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset 2px 0 0 var(--error); }  tr.below td:last-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset -2px 0 0 var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
   .bar { height:4px; background:var(--brand-mid); border-radius:2px; opacity:.45; margin-top:3px; }
 
