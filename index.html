@@ -94,7 +94,9 @@
   /* Row states */
   tr.pref-1 td { background:var(--success-bg); } tr.pref-2 td { background:#fff8e1; }
   td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; }
-/* red outline drawn inside the cell so flagged rows keep the same height */  tr.below td { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error); }  tr.below td:first-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset 2px 0 0 var(--error); }  tr.below td:last-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset -2px 0 0 var(--error); }
+  /* My draft picks: players below the cut-off get a red row (preferred-position cells keep their green/amber) */
+  #roster tr.belowrow td { background:#fbdada; } #roster tr.belowrow td.p1 { background:var(--success-bg); } #roster tr.belowrow td.p2 { background:#fff8e1; }
+  /* red outline drawn inside the cell so flagged rows keep the same height */  tr.below td { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error); }  tr.below td:first-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset 2px 0 0 var(--error); }  tr.below td:last-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset -2px 0 0 var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
   .bar { height:4px; background:var(--brand-mid); border-radius:2px; opacity:.45; margin-top:3px; }
 
@@ -488,7 +490,7 @@ function renderRoster() {
     const best = st.reduce((a, b) => (b.rank < a.rank ? b : a));
     const orank = p.overall === null ? "" : ` <span class="raw">#${1 + players.filter(q => q.overall !== null && q.overall > p.overall).length}</span>`;
     const below = calc.useCut && p.overall !== null && p.overall < calc.cut;
-    return `<tr class="${below ? "below" : ""}"><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a>${below ? `<span class="badge bl">Below the line</span>` : ""}</td>
+    return `<tr class="${below ? "belowrow" : ""}"><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a></td>
       <td><select class="role" data-key="${esc(p.key)}"><option value="">–</option>${poss.map(pos => `<option value="${esc(pos)}"${pos === draftSource.get(p.key) ? " selected" : ""}>${esc(pos)}</option>`).join("")}</select></td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
