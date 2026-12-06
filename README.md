@@ -13,6 +13,8 @@ Player sheet needs a `Name` column plus skill columns (`Serving`, `Pass/Set` or 
 
 If nobody in the top N lists a card's position as primary or secondary, the best-rated player who does is added below the list with their true rank.
 
+Search for a player (or click a name in any list) to open their card: raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
+
 A cut-off rating (compared against the raw, non-normalized position score) outlines players below it in red with a "Below the line" tag.
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).

@@ -40,6 +40,10 @@
   .tag { font-size:11px; color:var(--mute); }
   tr.below td { border-top:2px solid #d32f2f; border-bottom:2px solid #d32f2f; } tr.below td:first-child { border-left:2px solid #d32f2f; } tr.below td:last-child { border-right:2px solid #d32f2f; }
   .badge.bl { background:#d32f2f; color:#fff; } .raw { font-size:11px; color:var(--mute); font-weight:400; }
+  .search { margin:12px 0; } .search input { width:100%; max-width:420px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .pcard { margin-bottom:14px; border-color:var(--accent); } .pc-head { display:flex; justify-content:space-between; align-items:center; }
+  .pc-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(320px,1.6fr); gap:24px; } @media (max-width:760px) { .pc-grid { grid-template-columns:1fr; } }
+  a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
   tr.gap td { font-size:12px; color:var(--mute); border-bottom:none; padding-top:12px; font-style:italic; }
   tr.pref-1 td { background:#e8f5e9; } tr.pref-2 td { background:#fff8e1; }
   .badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; text-transform:uppercase; letter-spacing:.03em; }
@@ -70,6 +74,12 @@
       <span class="tag">Edits apply instantly and are remembered in this browser.</span>
     </div>
   </details>
+
+  <div class="search">
+    <input id="search" list="plist" placeholder="Search for a player to see their card…" autocomplete="off">
+    <datalist id="plist"></datalist>
+  </div>
+  <div id="playerCard"></div>
 
   <div class="controls">
     <label><input id="normOn" type="checkbox" checked> normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale <span class="tag" id="normNote"></span></label>
@@ -271,12 +281,13 @@ function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
   const el = $("results");
-  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; return; }
+  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); return; }
   const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
   const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
   const k = {}; // per-skill factor: each skill's highest rating becomes the target
   for (const s of SKILLS) { const mx = Math.max(0, ...players.map(p => p.skills[s] ?? 0)); k[s] = on && mx > 0 ? target / mx : 1; }
   const view = players.map(p => ({ ...p, skills: Object.fromEntries(SKILLS.map(s => [s, p.skills[s] === null ? null : p.skills[s] * k[s]])) }));
+  calc = { view, on, useCut, cut };
   $("normNote").textContent = on ? "(each skill's highest rating becomes " + target + ")" : "";
   el.innerHTML = Object.keys(matrix).map(pos => {
     const w = matrix[pos];
@@ -291,11 +302,12 @@ function renderResults() {
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
     const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.raw < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
-      <td>${esc(r.p.name)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && on ? `<div class="raw">raw ${r.raw.toFixed(2)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("");
+renderCard();
 }
 
 function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
@@ -321,7 +333,8 @@ async function handleFile(file) {
 function loadData(playerRows, matrixRows, label, note = "") {
   const { players: ps, missing } = parsePlayers(playerRows);
   if (!ps.length) throw new Error("No players with ratings were found.");
-  players = ps;
+  players = ps; players.forEach((p, i) => p.idx = i); selected = null; $("search").value = "";
+  $("plist").innerHTML = players.map(p => `<option value="${esc(p.name)}">`).join("");
   let msg = `Loaded ${ps.length} players from ${label}${note}.`, cls = "";
   if (matrixRows) {
     const m = parseMatrix(matrixRows);
@@ -334,6 +347,45 @@ function loadData(playerRows, matrixRows, label, note = "") {
 }
 function saveMatrix() { try { localStorage.setItem(LS_KEY, JSON.stringify(matrix)); } catch(e){} }
 
+
+/* ---------- Player card ---------- */
+let selected = null;   // index into players
+let calc = null;       // latest scaling info from renderResults
+
+function selectPlayer(i) {
+  selected = i;
+  $("search").value = i === null ? "" : players[i].name;
+  renderCard();
+  if (i !== null) $("playerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderCard() {
+  const box = $("playerCard");
+  if (selected === null || !players[selected] || !calc) { box.innerHTML = ""; return; }
+  const p = players[selected], v = calc.view[selected];
+  const skillRows = SKILLS.map(s => `<tr><td>${s}</td><td class="num">${fmt(p.skills[s])}</td><td class="num">${fmt(v.skills[s])}</td></tr>`).join("");
+  const posRows = Object.keys(matrix).map(pos => {
+    const w = matrix[pos], mine = score(v, w);
+    const rank = 1 + calc.view.filter(q => { const s = score(q, w); return s > mine || (s === mine && q.name.localeCompare(v.name) < 0); }).length;
+    const raw = score(p, w), pl = prefLevel(p, pos), below = calc.useCut && raw < calc.cut;
+    return `<tr><td>${esc(pos)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}</td>
+      <td class="num">${raw.toFixed(2)}</td><td class="num">${mine.toFixed(2)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
+  }).join("");
+  const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
+  box.innerHTML = `<section class="card pcard"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
+    ${listed ? `<div class="formula">Listed: ${listed}</div>` : ""}
+    <div class="pc-grid">
+      <table><tr><th>Skill</th><th class="num">Raw</th><th class="num">${calc.on ? "Scaled" : "Scaled (off)"}</th></tr>${skillRows}</table>
+      <table><tr><th>Position</th><th class="num">Raw score</th><th class="num">Scaled score</th><th class="num">Rank</th></tr>${posRows}</table>
+    </div></section>`;
+}
+
+function findPlayer(text) {
+  const t = norm(text); if (!t) return null;
+  let i = players.findIndex(p => norm(p.name) === t);
+  if (i < 0) { const m = players.map((p, j) => [p, j]).filter(([p]) => norm(p.name).includes(t)); if (m.length === 1) i = m[0][1]; }
+  return i < 0 ? null : i;
+}
 /* ---------- Wiring ---------- */
 const drop = $("drop"), fileInput = $("file");
 drop.addEventListener("click", () => fileInput.click());
@@ -355,6 +407,10 @@ $("resetMatrix").addEventListener("click", () => {
 });
 ["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo"].forEach(id => $(id).addEventListener("input", renderResults));
 
+$("search").addEventListener("input", () => { const t = $("search").value; if (!t.trim()) { selected = null; renderCard(); return; } const i = findPlayer(t); if (i !== null) { selected = i; renderCard(); } });
+$("search").addEventListener("keydown", e => { if (e.key === "Enter") { const i = findPlayer($("search").value); if (i !== null) selectPlayer(i); } });
+$("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard") selectPlayer(null); });
+$("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 matrixSource = matrixSourceInit;
 renderMatrix();
 </script>
