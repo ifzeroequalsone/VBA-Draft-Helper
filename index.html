@@ -40,7 +40,10 @@
   .tag { font-size:11px; color:var(--mute); }
   tr.below td { border-top:2px solid #d32f2f; border-bottom:2px solid #d32f2f; } tr.below td:first-child { border-left:2px solid #d32f2f; } tr.below td:last-child { border-right:2px solid #d32f2f; }
   .badge.bl { background:#d32f2f; color:#fff; } .raw { font-size:11px; color:var(--mute); font-weight:400; }
-  .search { margin:12px 0; } .search input { width:100%; max-width:420px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .search { margin:12px 0; position:relative; max-width:420px; }
+  #sresults { position:absolute; z-index:10; left:0; right:0; top:100%; margin-top:2px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.12); max-height:320px; overflow:auto; }
+  #sresults div { padding:7px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:12px; } #sresults div.act, #sresults div:hover { background:#eef4ff; } #sresults small { color:var(--mute); }
+  .search input { width:100%; max-width:420px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
   .pcard { margin-bottom:14px; border-color:var(--accent); } .pc-head { display:flex; justify-content:space-between; align-items:center; }
   .pc-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(320px,1.6fr); gap:24px; } @media (max-width:760px) { .pc-grid { grid-template-columns:1fr; } }
   a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
@@ -76,8 +79,8 @@
   </details>
 
   <div class="search">
-    <input id="search" list="plist" placeholder="Search for a player to see their card…" autocomplete="off">
-    <datalist id="plist"></datalist>
+    <input id="search" placeholder="Search for a player to see their card…" autocomplete="off">
+    <div id="sresults" hidden></div>
   </div>
   <div id="playerCard"></div>
 
@@ -334,7 +337,6 @@ function loadData(playerRows, matrixRows, label, note = "") {
   const { players: ps, missing } = parsePlayers(playerRows);
   if (!ps.length) throw new Error("No players with ratings were found.");
   players = ps; players.forEach((p, i) => p.idx = i); selected = null; $("search").value = "";
-  $("plist").innerHTML = players.map(p => `<option value="${esc(p.name)}">`).join("");
   let msg = `Loaded ${ps.length} players from ${label}${note}.`, cls = "";
   if (matrixRows) {
     const m = parseMatrix(matrixRows);
@@ -407,8 +409,28 @@ $("resetMatrix").addEventListener("click", () => {
 });
 ["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo"].forEach(id => $(id).addEventListener("input", renderResults));
 
-$("search").addEventListener("input", () => { const t = $("search").value; if (!t.trim()) { selected = null; renderCard(); return; } const i = findPlayer(t); if (i !== null) { selected = i; renderCard(); } });
-$("search").addEventListener("keydown", e => { if (e.key === "Enter") { const i = findPlayer($("search").value); if (i !== null) selectPlayer(i); } });
+let matches = [], act = -1;
+function showMatches() {
+  const t = norm($("search").value), box = $("sresults");
+  matches = t ? players.filter(p => norm(p.name).includes(t)).sort((a, b) => (norm(a.name).startsWith(t) ? 0 : 1) - (norm(b.name).startsWith(t) ? 0 : 1) || a.name.localeCompare(b.name)).slice(0, 8) : [];
+  act = matches.length ? 0 : -1;
+  box.hidden = !matches.length;
+  box.innerHTML = matches.map((p, i) => `<div data-i="${p.idx}" class="${i === act ? "act" : ""}">${esc(p.name)}<small>${esc(p.primary || "")}</small></div>`).join("");
+}
+function pick(i) { $("sresults").hidden = true; selectPlayer(i); }
+$("search").addEventListener("input", () => { if (!$("search").value.trim()) { selected = null; renderCard(); } showMatches(); });
+$("search").addEventListener("focus", showMatches);
+$("search").addEventListener("keydown", e => {
+  const box = $("sresults");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!matches.length) return; e.preventDefault();
+    act = (act + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+    [...box.children].forEach((c, i) => c.classList.toggle("act", i === act));
+  } else if (e.key === "Enter") { if (act >= 0) pick(matches[act].idx); else { const i = findPlayer($("search").value); if (i !== null) pick(i); } }
+  else if (e.key === "Escape") box.hidden = true;
+});
+$("sresults").addEventListener("mousedown", e => { const d = e.target.closest("div[data-i]"); if (d) { e.preventDefault(); pick(+d.dataset.i); } });
+document.addEventListener("click", e => { if (!e.target.closest(".search")) $("sresults").hidden = true; });
 $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard") selectPlayer(null); });
 $("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 matrixSource = matrixSourceInit;
