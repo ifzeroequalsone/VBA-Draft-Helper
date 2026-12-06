@@ -40,6 +40,7 @@
   .tag { font-size:11px; color:var(--mute); }
   tr.below td { border-top:2px solid #d32f2f; border-bottom:2px solid #d32f2f; } tr.below td:first-child { border-left:2px solid #d32f2f; } tr.below td:last-child { border-right:2px solid #d32f2f; }
   .badge.bl { background:#d32f2f; color:#fff; } .raw { font-size:11px; color:var(--mute); font-weight:400; }
+  tr.gap td { font-size:12px; color:var(--mute); border-bottom:none; padding-top:12px; font-style:italic; }
   tr.pref-1 td { background:#e8f5e9; } tr.pref-2 td { background:#fff8e1; }
   .badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; text-transform:uppercase; letter-spacing:.03em; }
   .badge.b1 { background:#2e7d32; color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
@@ -279,11 +280,17 @@ function renderResults() {
   $("normNote").textContent = on ? "(each skill's highest rating becomes " + target + ")" : "";
   el.innerHTML = Object.keys(matrix).map(pos => {
     const w = matrix[pos];
-    const ranked = view.map((p, i) => ({ p, s: score(p, w), raw: score(players[i], w) })).sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name)).slice(0, n);
+    const all = view.map((p, i) => ({ p, s: score(p, w), raw: score(players[i], w) })).sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name));
+    const ranked = all.slice(0, n).map((r, i) => ({ ...r, rank: i + 1 }));
+    // Nobody in the top N lists this position? Add the best-rated player who does, at the bottom.
+    let extra = null;
+    if (!ranked.some(r => prefLevel(r.p, pos))) { const j = all.findIndex((r, i) => i >= n && prefLevel(r.p, pos)); if (j >= 0) extra = { ...all[j], rank: j + 1 }; }
+    const rows = extra ? [...ranked, extra] : ranked;
     const top = ranked.length ? ranked[0].s : 1;
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
-    const body = ranked.map((r, i) => { const pl = hl ? prefLevel(r.p, pos) : 0, below = useCut && r.raw < cut; return `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${i + 1}</td>
+    const cols = 3 + (showSk ? SKILLS.length : 0);
+    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.raw < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td>${esc(r.p.name)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && on ? `<div class="raw">raw ${r.raw.toFixed(2)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
