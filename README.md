@@ -17,7 +17,7 @@ Ties in the scaled score are broken by the raw score (alphabetical only if those
 
 The card also shows the sheet's overall `Rating` column when present. Normalization uses each skill's 99th percentile (or highest / 95th) as the reference and caps ratings above it, so a few outliers (e.g. Attacking) do not squash everyone else; the note beside the setting lists how many players were capped per skill.
 
-Search for a player (or click a name in any list) to open their card: raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
+Search for a player (or click a name in any list) to open their card in a pop-up (close with Esc, the Close button or by clicking outside): raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
 
 A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag.
 

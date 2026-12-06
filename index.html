@@ -44,7 +44,9 @@
   #sresults { position:absolute; z-index:10; left:0; right:0; top:100%; margin-top:2px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.12); max-height:320px; overflow:auto; }
   #sresults div { padding:7px 12px; cursor:pointer; display:flex; justify-content:space-between; gap:12px; } #sresults div.act, #sresults div:hover { background:#eef4ff; } #sresults small { color:var(--mute); }
   .search input { width:100%; max-width:420px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
-  .pcard { margin-bottom:14px; border-color:var(--accent); } .pc-head { display:flex; justify-content:space-between; align-items:center; }
+  .backdrop { position:fixed; inset:0; z-index:50; background:rgba(20,28,40,.55); display:flex; align-items:flex-start; justify-content:center; padding:5vh 16px; overflow:auto; }
+  .pcard { width:100%; max-width:860px; background:#fff; box-shadow:0 20px 60px rgba(0,0,0,.35); border-color:var(--accent); }
+  body.modal-open { overflow:hidden; } .pc-head { display:flex; justify-content:space-between; align-items:center; }
   .pc-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(320px,1.6fr); gap:24px; } @media (max-width:760px) { .pc-grid { grid-template-columns:1fr; } }
   .overall { font-size:16px; margin:2px 0 10px; } .overall b { font-size:22px; }
   a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
@@ -376,11 +378,11 @@ function selectPlayer(i) {
   selected = i;
   $("search").value = i === null ? "" : players[i].name;
   renderCard();
-  if (i !== null) $("playerCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function renderCard() {
   const box = $("playerCard");
+  document.body.classList.toggle("modal-open", !(selected === null || !players[selected] || !calc));
   if (selected === null || !players[selected] || !calc) { box.innerHTML = ""; return; }
   const p = players[selected], v = calc.view[selected];
   const skillRows = SKILLS.map(s => { const hi = calc.capped[s] && p.skills[s] !== null && p.skills[s] > calc.ref[s]; return `<tr><td>${s}</td><td class="num">${fmt(p.skills[s])}</td><td class="num">${fmt(v.skills[s])}${hi ? ` <span class="badge bl" title="Above the ${calc.target}-point reference, so capped">capped</span>` : ""}</td></tr>`; }).join("");
@@ -394,13 +396,13 @@ function renderCard() {
       <td class="num">${raw.toFixed(2)}</td><td class="num">${mine.toFixed(2)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
-  box.innerHTML = `<section class="card pcard"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
+  box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
     <div class="formula">${listed ? `Listed: ${listed}` : ""}</div>
     ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}
     <div class="pc-grid">
       <table><tr><th>Skill</th><th class="num">Raw</th><th class="num">${calc.on ? "Scaled" : "Scaled (off)"}</th></tr>${skillRows}</table>
       <table><tr><th>Position</th><th class="num">Raw score</th><th class="num">Scaled score</th><th class="num">Rank</th></tr>${posRows}</table>
-    </div></section>`;
+    </div></section></div>`;
 }
 
 function findPlayer(text) {
@@ -452,7 +454,8 @@ $("search").addEventListener("keydown", e => {
 });
 $("sresults").addEventListener("mousedown", e => { const d = e.target.closest("div[data-i]"); if (d) { e.preventDefault(); pick(+d.dataset.i); } });
 document.addEventListener("click", e => { if (!e.target.closest(".search")) $("sresults").hidden = true; });
-$("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard") selectPlayer(null); });
+$("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard" || e.target.classList.contains("backdrop")) selectPlayer(null); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
 $("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 matrixSource = matrixSourceInit;
 renderMatrix();
