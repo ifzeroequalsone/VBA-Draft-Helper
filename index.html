@@ -56,8 +56,11 @@
   input[type=checkbox] { accent-color:var(--brand); }
 
   /* Controls toolbar */
-  .controls { display:flex; gap:.7rem 1.4rem; align-items:center; flex-wrap:wrap; margin:1rem 0; padding:.8rem 1.1rem; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-card); }
-  .controls label { color:var(--brand); font-size:.84rem; font-weight:600; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1rem; margin:1rem 0; }
+  .group { margin:0; min-width:0; padding:.75rem 1.1rem .9rem; background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-card); display:flex; flex-direction:column; gap:.55rem; align-items:flex-start; }
+  .group legend { float:left; width:100%; padding:0; margin:0 0 .1rem; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--accent); }
+  .group legend + * { clear:both; }
+  .controls label { color:var(--brand); font-size:.85rem; font-weight:600; display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
   .controls input[type=number] { width:62px; }
 
   /* Search */
@@ -146,17 +149,33 @@
   <div id="playerCard"></div>
 
   <div class="controls">
-    <label><input id="normOn" type="checkbox" checked> normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale, using each skill's
-      <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select>
-      as the reference</label>
-    <label><input id="normCap" type="checkbox"> cap at the top of the scale</label> <span class="tag" id="normNote"></span>
-    <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(compared to the sheet's overall Rating)</span></label>
-    <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
-    <label>make sure each list has at least <input id="minPref" type="number" min="0" max="20" value="1"> primary/secondary players (adds the next best below the top)</label>
-    <span class="tag" id="draftNote"></span> <button id="clearDrafted" hidden>Clear drafted</button>
-    <label><input id="showSkills" type="checkbox"> show skill ratings</label>
-    <label><input id="showPrimary" type="checkbox" checked> show listed position</label>
-    <label><input id="highlight" type="checkbox" checked> highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span></span></label>
+    <fieldset class="group">
+      <legend>Scoring</legend>
+      <label><input id="normOn" type="checkbox" checked> Normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale</label>
+      <label>Reference for each skill
+        <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select></label>
+      <label><input id="normCap" type="checkbox"> Cap at the top of the scale</label>
+      <span class="tag" id="normNote"></span>
+    </fieldset>
+    <fieldset class="group">
+      <legend>Lists</legend>
+      <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
+      <label>Minimum primary/secondary players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <span class="tag">If a list has fewer, the next best are added below it.</span>
+      <label>Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
+      <span class="tag">Players under it are tagged "Below the line" (uses the sheet's overall Rating).</span>
+    </fieldset>
+    <fieldset class="group">
+      <legend>Display</legend>
+      <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
+      <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
+      <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span></span></label>
+    </fieldset>
+    <fieldset class="group">
+      <legend>Draft</legend>
+      <span class="tag" id="draftNote"></span>
+      <button id="clearDrafted" hidden>Clear drafted</button>
+    </fieldset>
   </div>
   <div id="results"></div>
 </main>
