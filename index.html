@@ -52,6 +52,7 @@
   a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
   .badge.bu { background:#78909c; color:#fff; } tr.unavail td { opacity:.5; }
   .draftbox { margin:6px 0 12px; padding:8px 10px; background:#f3f6fa; border-radius:8px; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .tablewrap { overflow-x:auto; } td.best { background:#e8f5e9; }
   tr.gap td { font-size:12px; color:var(--mute); border-bottom:none; padding-top:12px; font-style:italic; }
   tr.pref-1 td { background:#e8f5e9; } tr.pref-2 td { background:#fff8e1; }
   .badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; text-transform:uppercase; letter-spacing:.03em; }
@@ -304,7 +305,7 @@ function renderResults() {
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
   const el = $("results"), showUn = $("showUnavail").checked;
   updateDraftNote();
-  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); return; }
+  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); return; }
   const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
   const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
   // Per-skill reference rating (highest, or a percentile so a few outliers don't squash everyone else) becomes the target.
@@ -344,6 +345,7 @@ function renderResults() {
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("");
 renderCard();
+renderRoster();
 }
 
 function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
@@ -397,17 +399,38 @@ function updateDraftNote() {
   const mine = players.filter(p => !p.team && drafted.get(p.key) === "me").length;
   $("draftNote").textContent = players.length ? `(${gone} drafted, ${mine} by me · ${onTeam} already on a team · ${players.length - gone - onTeam} available)` : "";
   $("clearDrafted").hidden = !gone;
-  renderRoster();
 }
 // My picks, in the order I made them, shown under the search bar.
 function renderRoster() {
   const box = $("roster");
   const picks = players.filter(p => !p.team && drafted.get(p.key) === "me").sort((a, b) => [...drafted.keys()].indexOf(a.key) - [...drafted.keys()].indexOf(b.key));
   if (!picks.length) { box.innerHTML = ""; return; }
+  if (!calc) { box.innerHTML = ""; return; }
+  const poss = Object.keys(matrix);
+  // Rank + scaled score at every position, counting the whole sheet (same ordering as the lists).
+  const standing = {};
+  for (const pos of poss) {
+    const w = matrix[pos];
+    const list = calc.view.map((v, i) => ({ i, name: v.name, s: score(v, w), raw: score(players[i], w) })).sort(rankCmp);
+    standing[pos] = new Map(list.map((r, j) => [r.i, { rank: j + 1, s: r.s }]));
+  }
+  const short = s => s.slice(0, 3);
+  const head = `<tr><th></th><th>Player</th><th>Listed</th><th class="num">Overall</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
+  const rows = picks.map((p, i) => {
+    const v = calc.view[p.idx];
+    const st = poss.map(pos => ({ pos, ...standing[pos].get(p.idx) }));
+    const best = st.reduce((a, b) => (b.rank < a.rank ? b : a));
+    const orank = p.overall === null ? "" : ` <span class="raw">#${1 + players.filter(q => q.overall !== null && q.overall > p.overall).length}</span>`;
+    return `<tr><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}">${esc(p.name)}</a></td>
+      <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td>
+      <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
+      ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
+      ${st.map(x => `<td class="num${x.pos === best.pos ? " best" : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
+      <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
+  }).join("");
   box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
-    <table><tr><th></th><th>Player</th><th>Listed</th><th class="num">Overall rating</th></tr>` +
-    picks.map((p, i) => `<tr><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}">${esc(p.name)}</a></td>
-      <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td><td class="num">${p.overall === null ? "–" : fmt(p.overall)}</td></tr>`).join("") + `</table></section>`;
+    <div class="tablewrap"><table>${head}${rows}</table></div>
+    <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score.</div></section>`;
 }
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
@@ -503,7 +526,7 @@ $("sresults").addEventListener("mousedown", e => { const d = e.target.closest("d
 document.addEventListener("click", e => { if (!e.target.closest(".search")) $("sresults").hidden = true; });
 $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard" || e.target.classList.contains("backdrop")) selectPlayer(null); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
-$("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
+["results", "roster"].forEach(id => $(id).addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); }));
 $("playerCard").addEventListener("click", e => {
   const b = e.target.closest(".draftBtn"); if (!b) return;
   const p = players[+b.dataset.i]; if (!p || p.team) return;
