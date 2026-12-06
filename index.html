@@ -87,6 +87,7 @@
     <input id="search" placeholder="Search for a player to see their card…" autocomplete="off">
     <div id="sresults" hidden></div>
   </div>
+  <div id="roster"></div>
   <div id="playerCard"></div>
 
   <div class="controls">
@@ -337,7 +338,7 @@ function renderResults() {
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
     const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""} ${isAvailable(r.p) ? "" : "unavail"}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
-      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${r.p.team ? `<span class="badge bu">On team</span>` : drafted.has(r.p.key) ? `<span class="badge bu">Drafted</span>` : ""}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${r.p.team ? `<span class="badge bu">On team</span>` : drafted.has(r.p.key) ? (drafted.get(r.p.key) === "me" ? `<span class="badge b1">Mine</span>` : `<span class="badge bu">Drafted</span>`) : ""}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
@@ -385,14 +386,28 @@ function saveMatrix() { try { localStorage.setItem(LS_KEY, JSON.stringify(matrix
 
 /* ---------- Draft status ---------- */
 const DRAFT_KEY = "vb-drafted-v1";
-let drafted = new Set(); try { drafted = new Set(JSON.parse(localStorage.getItem(DRAFT_KEY)) || []); } catch (e) {}
+// key -> "me" (I drafted them) or "other" (someone else did). Map order = pick order. Older saves were plain arrays of keys.
+let drafted = new Map();
+try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (s) drafted = new Map(Array.isArray(s) ? s.map(k => [k, "other"]) : s); } catch (e) {}
 const saveDrafted = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify([...drafted])); } catch (e) {} };
 // Anyone already on a team is not eligible, and anyone marked drafted is gone from the pool.
 const isAvailable = p => !p.team && !drafted.has(p.key);
 function updateDraftNote() {
   const onTeam = players.filter(p => p.team).length, gone = players.filter(p => !p.team && drafted.has(p.key)).length;
-  $("draftNote").textContent = players.length ? `(${gone} drafted · ${onTeam} already on a team · ${players.length - gone - onTeam} available)` : "";
+  const mine = players.filter(p => !p.team && drafted.get(p.key) === "me").length;
+  $("draftNote").textContent = players.length ? `(${gone} drafted, ${mine} by me · ${onTeam} already on a team · ${players.length - gone - onTeam} available)` : "";
   $("clearDrafted").hidden = !gone;
+  renderRoster();
+}
+// My picks, in the order I made them, shown under the search bar.
+function renderRoster() {
+  const box = $("roster");
+  const picks = players.filter(p => !p.team && drafted.get(p.key) === "me").sort((a, b) => [...drafted.keys()].indexOf(a.key) - [...drafted.keys()].indexOf(b.key));
+  if (!picks.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
+    <table><tr><th></th><th>Player</th><th>Listed</th><th class="num">Overall rating</th></tr>` +
+    picks.map((p, i) => `<tr><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}">${esc(p.name)}</a></td>
+      <td>${esc([p.primary, p.secondary].filter(Boolean).join(" / "))}</td><td class="num">${p.overall === null ? "–" : fmt(p.overall)}</td></tr>`).join("") + `</table></section>`;
 }
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
@@ -426,8 +441,11 @@ function renderCard() {
     <div class="draftbox">${p.team
       ? `<span class="badge bu">On team</span> <b>${esc(p.team)}</b> &mdash; already on a team, so not eligible to be drafted.`
       : drafted.has(p.key)
-        ? `<span class="badge bu">Drafted</span> <button id="draftBtn" data-i="${selected}">Undo draft</button> <span class="raw">Hidden from the top lists; keeps its place in the rankings.</span>`
-        : `<button id="draftBtn" class="primary" data-i="${selected}">Mark as drafted</button>`}</div>
+        ? `${drafted.get(p.key) === "me" ? `<span class="badge b1">I drafted them</span>` : `<span class="badge bu">Drafted</span>`}
+           <button class="draftBtn" data-i="${selected}" data-by="">Undo draft</button>
+           ${drafted.get(p.key) === "me" ? `<button class="draftBtn" data-i="${selected}" data-by="other">Actually, someone else did</button>` : `<button class="draftBtn" data-i="${selected}" data-by="me">I drafted them</button>`}
+           <span class="raw">Hidden from the top lists; keeps its place in the rankings.</span>`
+        : `<button class="draftBtn primary" data-i="${selected}" data-by="me">I drafted them</button> <button class="draftBtn" data-i="${selected}" data-by="other">Mark as drafted (someone else)</button>`}</div>
     <div class="pc-grid">
       <table><tr><th>Skill</th><th class="num">Raw</th><th class="num">${calc.on ? "Scaled" : "Scaled (off)"}</th></tr>${skillRows}</table>
       <table><tr><th>Position</th><th class="num">Raw score</th><th class="num">Scaled score</th><th class="num">Rank</th></tr>${posRows}</table>
@@ -487,9 +505,10 @@ $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard"
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
 $("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 $("playerCard").addEventListener("click", e => {
-  const b = e.target.closest("#draftBtn"); if (!b) return;
+  const b = e.target.closest(".draftBtn"); if (!b) return;
   const p = players[+b.dataset.i]; if (!p || p.team) return;
-  drafted.has(p.key) ? drafted.delete(p.key) : drafted.add(p.key);
+  drafted.delete(p.key);                       // delete first so a re-pick lands at the end of my pick order
+  if (b.dataset.by) drafted.set(p.key, b.dataset.by);
   saveDrafted(); renderResults();
 });
 $("clearDrafted").addEventListener("click", () => { if (confirm("Clear every player marked as drafted?")) { drafted.clear(); saveDrafted(); renderResults(); } });

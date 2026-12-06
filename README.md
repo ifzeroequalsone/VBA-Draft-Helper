@@ -24,4 +24,6 @@ A cut-off rating (compared against the overall `Rating` column from the sheet, n
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).
 
 ## Drafting
-In a player's pop-up, "Mark as drafted" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too. "Show drafted / on-a-team players" shows them again, dimmed and tagged.
+In a player's pop-up, "I drafted them" (a pick of yours) or "Mark as drafted (someone else)" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too. "Show drafted / on-a-team players" shows them again, dimmed and tagged.
+
+Players you mark with "I drafted them" are also compiled, in pick order, in a "My draft picks" list under the search bar.
