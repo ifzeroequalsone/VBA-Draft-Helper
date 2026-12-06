@@ -50,7 +50,7 @@
   .pc-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(320px,1.6fr); gap:24px; } @media (max-width:760px) { .pc-grid { grid-template-columns:1fr; } }
   .overall { font-size:16px; margin:2px 0 10px; } .overall b { font-size:22px; }
   a.pname { cursor:pointer; } a.pname:hover { color:var(--accent); text-decoration:underline; }
-  .badge.bu { background:#78909c; color:#fff; } tr.unavail td { opacity:.5; }
+  .badge.bu { background:#78909c; color:#fff; }
   .draftbox { margin:6px 0 12px; padding:8px 10px; background:#f3f6fa; border-radius:8px; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   .tablewrap { overflow-x:auto; } td.best { background:#e8f5e9; } td.src { outline:2px solid var(--accent); outline-offset:-2px; }
   tr.gap td { font-size:12px; color:var(--mute); border-bottom:none; padding-top:12px; font-style:italic; }
@@ -98,7 +98,6 @@
     <label><input id="normCap" type="checkbox"> cap at the top of the scale</label> <span class="tag" id="normNote"></span>
     <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(compared to the sheet's overall Rating)</span></label>
     <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
-    <label><input id="showUnavail" type="checkbox"> show drafted / on-a-team players (dimmed)</label>
     <span class="tag" id="draftNote"></span> <button id="clearDrafted" hidden>Clear drafted</button>
     <label><input id="showSkills" type="checkbox"> show skill ratings</label>
     <label><input id="showPrimary" type="checkbox" checked> show listed position</label>
@@ -303,7 +302,7 @@ const rankCmp = (a, b) => Math.abs(b.s - a.s) > EPS ? b.s - a.s : Math.abs(b.raw
 function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
-  const el = $("results"), showUn = $("showUnavail").checked;
+  const el = $("results");
   updateDraftNote();
   if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); return; }
   const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
@@ -327,8 +326,8 @@ function renderResults() {
     const w = matrix[pos];
     // Ranks always count everyone, so drafted / on-a-team players keep their place in the rankings.
     const everyone = view.map((p, i) => ({ p, name: p.name, s: score(p, w), raw: score(players[i], w) })).sort(rankCmp).map((r, i) => ({ ...r, rank: i + 1 }));
-    // The visible list is the top N of whoever is still available (unless "show unavailable" is on).
-    const all = showUn ? everyone : everyone.filter(r => isAvailable(r.p));
+    // The visible list is the top N of whoever is still available.
+    const all = everyone.filter(r => isAvailable(r.p));
     const ranked = all.slice(0, n);
     // Nobody in the top N lists this position? Add the best-rated available player who does, at the bottom.
     let extra = null;
@@ -338,8 +337,8 @@ function renderResults() {
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""} ${isAvailable(r.p) ? "" : "unavail"}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
-      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${r.p.team ? `<span class="badge bu">On team</span>` : drafted.has(r.p.key) ? (drafted.get(r.p.key) === "me" ? `<span class="badge b1">Mine</span>` : `<span class="badge bu">Drafted</span>`) : ""}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+    const body = rows.map(r => { const isExtra = r === extra, pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra ? `<tr class="gap"><td colspan="${cols}">No ${esc(pos)} (primary or secondary) in the top ${n}. Best-rated one:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
@@ -505,7 +504,7 @@ $("matrix").addEventListener("input", e => {
 $("resetMatrix").addEventListener("click", () => {
   matrix = structuredClone(DEFAULT_MATRIX); matrixSource = "default"; saveMatrix(); renderMatrix(); renderResults();
 });
-["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap","showUnavail"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
