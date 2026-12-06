@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyball Position Rankings</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --mute:#6b7685; --line:#e3e7ec; --accent:#1f6feb; --gold:#c8962b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 24px 4px; }
+  h1 { margin:0; font-size:22px; }
+  .sub { color:var(--mute); margin:2px 0 0; }
+  main { padding:16px 24px 48px; max-width:1400px; margin:0 auto; }
+  #drop { border:2px dashed #b9c2cf; border-radius:12px; background:var(--card); padding:22px; text-align:center; cursor:pointer; transition:.15s; }
+  #drop.over { border-color:var(--accent); background:#eef4ff; }
+  #drop b { color:var(--accent); }
+  #status { margin:10px 0 0; font-size:14px; color:var(--mute); }
+  #status.err { color:#b42318; } #status.warn { color:#9a6700; }
+  details { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; margin:16px 0; padding:10px 14px; }
+  summary { cursor:pointer; font-weight:600; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:6px 8px; text-align:left; border-bottom:1px solid var(--line); }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  #matrix input { width:70px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; font:inherit; text-align:right; }
+  .row-actions { margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  .controls { display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin:14px 0 4px; }
+  .controls label { color:var(--mute); font-size:14px; }
+  .controls input[type=number] { width:60px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  #results { display:grid; grid-template-columns:repeat(auto-fill,minmax(420px,1fr)); gap:16px; margin-top:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px 8px; }
+  .card h2 { margin:0 0 2px; font-size:18px; }
+  .card .formula { color:var(--mute); font-size:12px; margin-bottom:8px; }
+  .rank { width:28px; color:var(--mute); }
+  tr:first-child td.rank { color:var(--gold); font-weight:700; }
+  .score { font-weight:700; }
+  .tag { font-size:11px; color:var(--mute); }
+  tr.below td { border-top:2px solid #d32f2f; border-bottom:2px solid #d32f2f; } tr.below td:first-child { border-left:2px solid #d32f2f; } tr.below td:last-child { border-right:2px solid #d32f2f; }
+  .badge.bl { background:#d32f2f; color:#fff; } .raw { font-size:11px; color:var(--mute); font-weight:400; }
+  tr.pref-1 td { background:#e8f5e9; } tr.pref-2 td { background:#fff8e1; }
+  .badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px; margin-left:6px; text-transform:uppercase; letter-spacing:.03em; }
+  .badge.b1 { background:#2e7d32; color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
+  .legend { font-size:13px; color:var(--mute); }
+  .bar { height:4px; background:var(--accent); border-radius:2px; opacity:.5; margin-top:3px; }
+  @media print { #drop, details, .controls, #status { display:none; } body { background:#fff; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Volleyball Position Rankings</h1>
+  <p class="sub">Upload your ratings spreadsheet to see the top players for each position, scored with the weighting matrix. Everything runs in your browser; nothing is uploaded.</p>
+</header>
+<main>
+  <div id="drop">
+    <div><b>Drop a spreadsheet here</b> or click to choose one (.xlsx or .csv)</div>
+    <div class="tag">.xlsx: sheet 1 = players, sheet 2 = position matrix. .csv: players only (uses the matrix below).</div>
+    <input id="file" type="file" accept=".xlsx,.csv,.tsv,.txt" hidden>
+  </div>
+  <div id="status"></div>
+
+  <details id="matrixBox">
+    <summary>Position weighting matrix <span class="tag" id="matrixSource"></span></summary>
+    <table id="matrix"></table>
+    <div class="row-actions">
+      <button id="resetMatrix">Reset to defaults</button>
+      <span class="tag">Edits apply instantly and are remembered in this browser.</span>
+    </div>
+  </details>
+
+  <div class="controls">
+    <label><input id="normOn" type="checkbox" checked> normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale <span class="tag" id="normNote"></span></label>
+    <label>cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"> <span class="tag">(raw, non-normalized score)</span></label>
+    <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
+    <label><input id="showSkills" type="checkbox"> show skill ratings</label>
+    <label><input id="showPrimary" type="checkbox" checked> show listed position</label>
+    <label><input id="highlight" type="checkbox" checked> highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span></span></label>
+  </div>
+  <div id="results"></div>
+</main>
+
+<script>
+"use strict";
+/* ---------- Config ---------- */
+const SKILLS = ["Serving","Passing","Setting","Defense","Blocking","Attacking"];
+// Header aliases (lowercased) -> list of canonical skills they feed.
+// The sample sheet has a combined "Pass/Set" column, which feeds both Passing and Setting.
+const ALIASES = {
+  serving:["Serving"], serve:["Serving"],
+  passing:["Passing"], pass:["Passing"], receive:["Passing"],
+  setting:["Setting"], set:["Setting"],
+  "pass/set":["Passing","Setting"], "pass / set":["Passing","Setting"], "passset":["Passing","Setting"],
+  defense:["Defense"], defence:["Defense"],
+  blocking:["Blocking"], block:["Blocking"],
+  attacking:["Attacking"], attack:["Attacking"], hitting:["Attacking"],
+};
+const DEFAULT_MATRIX = {
+  "Libero":         {Serving:.5, Passing:2, Defense:2,  Blocking:0,    Setting:.5, Attacking:0},
+  "Setter":         {Serving:1,  Passing:0, Defense:.5, Blocking:1.25, Setting:2,  Attacking:.25},
+  "Middle Blocker": {Serving:.9, Passing:0, Defense:.1, Blocking:2,    Setting:0,  Attacking:2},
+  "Outside":        {Serving:.5, Passing:1, Defense:1,  Blocking:.5,   Setting:0,  Attacking:2},
+  "Opposite":       {Serving:.5, Passing:1, Defense:.5, Blocking:1.5,  Setting:0,  Attacking:1.5},
+};
+const LS_KEY = "vb-matrix-v1";
+
+/* ---------- State ---------- */
+let players = [];            // [{name, primary, secondary, skills:{Serving:..}, raw:{}}]
+var matrixSourceInit = "default";
+let matrix = loadMatrix();   // {position: {skill: weight}}
+let matrixSource = "default";
+let posAlias = {};           // lowercase position names in data -> matrix position
+
+function loadMatrix() {
+  try { const s = JSON.parse(localStorage.getItem(LS_KEY)); if (s) { matrixSourceInit = "saved"; return s; } } catch(e){}
+  return structuredClone(DEFAULT_MATRIX);
+}
+
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const first = text.split(/\r?\n/, 1)[0];
+  const delim = (first.match(/\t/g)||[]).length > (first.match(/,/g)||[]).length ? "\t" : ",";
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === delim) { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+/* ---------- XLSX (zip + XML, no dependencies) ---------- */
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream("deflate-raw");
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("Not a valid .xlsx file");
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = {}, dec = new TextDecoder();
+  for (let n = 0; n < count; n++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const dataStart = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const chunk = u8.subarray(dataStart, dataStart + csize);
+    files[name] = { method, chunk };
+    p += 46 + nl + el + cl;
+  }
+  const get = async name => {
+    const f = files[name]; if (!f) return null;
+    const bytes = f.method === 0 ? f.chunk : await inflateRaw(f.chunk);
+    return dec.decode(bytes);
+  };
+  return { get, names: Object.keys(files) };
+}
+function colIndex(ref) { let n = 0; for (const ch of ref.replace(/\d+/g,"")) n = n*26 + ch.charCodeAt(0) - 64; return n - 1; }
+async function readXLSX(buf) {
+  const zip = await unzip(buf);
+  const xml = s => new DOMParser().parseFromString(s, "application/xml");
+  const sstDoc = await zip.get("xl/sharedStrings.xml");
+  const sst = sstDoc ? [...xml(sstDoc).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join("")) : [];
+  const wb = xml(await zip.get("xl/workbook.xml"));
+  const rels = xml(await zip.get("xl/_rels/workbook.xml.rels"));
+  const relMap = {}; for (const r of rels.getElementsByTagName("Relationship")) relMap[r.getAttribute("Id")] = r.getAttribute("Target");
+  const sheets = [];
+  for (const s of wb.getElementsByTagName("sheet")) {
+    const rid = s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id");
+    let target = relMap[rid]; target = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+    const doc = xml(await zip.get(target)), rows = [];
+    for (const r of doc.getElementsByTagName("row")) {
+      const ri = parseInt(r.getAttribute("r"), 10) - 1, arr = [];
+      for (const c of r.getElementsByTagName("c")) {
+        const ci = colIndex(c.getAttribute("r")), t = c.getAttribute("t");
+        const v = c.getElementsByTagName("v")[0], is = c.getElementsByTagName("is")[0];
+        let val = "";
+        if (t === "s" && v) val = sst[+v.textContent] ?? "";
+        else if (t === "inlineStr" && is) val = [...is.getElementsByTagName("t")].map(x => x.textContent).join("");
+        else if (v) val = v.textContent;
+        arr[ci] = val;
+      }
+      rows[ri] = Array.from(arr, x => x ?? "");
+    }
+    sheets.push({ name: s.getAttribute("name"), rows: Array.from(rows, r => r || []) });
+  }
+  return sheets;
+}
+
+/* ---------- Interpreting the data ---------- */
+const norm = s => String(s ?? "").trim().toLowerCase();
+const num = v => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? null : n; };
+
+function parsePlayers(rows) {
+  const hi = rows.findIndex(r => r.some(c => norm(c) !== ""));
+  if (hi < 0) throw new Error("The player sheet is empty.");
+  const header = rows[hi].map(norm);
+  const skillCols = {}; // skill -> column index
+  header.forEach((h, i) => (ALIASES[h] || []).forEach(sk => { if (!(sk in skillCols)) skillCols[sk] = i; }));
+  const missing = SKILLS.filter(s => !(s in skillCols));
+  const nameCol = header.findIndex(h => h === "name" || h === "player" || h === "player name");
+  if (nameCol < 0) throw new Error("Couldn't find a \"Name\" column in the player sheet.");
+  const primCol = header.indexOf("primary"), secCol = header.indexOf("secondary");
+  const out = [];
+  for (const r of rows.slice(hi + 1)) {
+    const name = String(r[nameCol] ?? "").trim();
+    if (!name) continue;
+    const skills = {}; let any = false;
+    for (const sk of SKILLS) { const n = sk in skillCols ? num(r[skillCols[sk]]) : null; skills[sk] = n; if (n !== null) any = true; }
+    if (!any) continue;
+    out.push({ name, skills, primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
+  }
+  return { players: out, missing };
+}
+
+function parseMatrix(rows) {
+  const hi = rows.findIndex(r => r.some(c => norm(c) === "position"));
+  if (hi < 0) return null;
+  const header = rows[hi].map(norm), cols = {};
+  header.forEach((h, i) => (ALIASES[h] || []).forEach(sk => { if (!(sk in cols) && h !== "pass/set") cols[sk] = i; }));
+  if (Object.keys(cols).length < 3) return null;
+  const pc = header.indexOf("position"), m = {};
+  for (const r of rows.slice(hi + 1)) {
+    const pos = String(r[pc] ?? "").trim(); if (!pos) continue;
+    const w = {}; let any = false;
+    for (const sk of SKILLS) { const n = sk in cols ? num(r[cols[sk]]) : null; w[sk] = n ?? 0; if (n !== null) any = true; }
+    if (any) m[pos] = w;
+  }
+  return Object.keys(m).length ? m : null;
+}
+
+/* ---------- Scoring ---------- */
+function score(player, w) {
+  let sum = 0, tot = 0;
+  for (const sk of SKILLS) { const wt = +w[sk] || 0; if (!wt) continue; sum += wt * (player.skills[sk] ?? 0); tot += wt; }
+  return tot ? sum / tot : 0;   // weighted average, stays on the same scale as the ratings
+}
+
+/* ---------- Rendering ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const fmt = n => n === null ? "–" : (Math.round(n * 100) / 100).toString();
+
+function renderMatrix() {
+  const poss = Object.keys(matrix);
+  $("matrix").innerHTML = `<tr><th>Position</th>${SKILLS.map(s => `<th class="num">${s}</th>`).join("")}</tr>` +
+    poss.map(p => `<tr><td>${esc(p)}</td>${SKILLS.map(s => `<td class="num"><input type="number" step="0.05" min="0" data-p="${esc(p)}" data-s="${s}" value="${matrix[p][s] ?? 0}"></td>`).join("")}</tr>`).join("");
+  $("matrixSource").textContent = "(source: " + matrixSource + ")";
+}
+
+// "Outside Hitter" / "Outside" / "Middle Blocker" / "Middle" all compare equal; "No Preference" matches nothing.
+const posKey = s => norm(s).replace(/\b(hitter|blocker)\b/g, "").replace(/\s+/g, " ").trim();
+function prefLevel(p, pos) { const k = posKey(pos); return k && posKey(p.primary) === k ? 1 : k && posKey(p.secondary) === k ? 2 : 0; }
+
+function renderResults() {
+  const n = Math.max(1, parseInt($("topN").value, 10) || 10);
+  const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
+  const el = $("results");
+  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; return; }
+  const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
+  const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
+  const k = {}; // per-skill factor: each skill's highest rating becomes the target
+  for (const s of SKILLS) { const mx = Math.max(0, ...players.map(p => p.skills[s] ?? 0)); k[s] = on && mx > 0 ? target / mx : 1; }
+  const view = players.map(p => ({ ...p, skills: Object.fromEntries(SKILLS.map(s => [s, p.skills[s] === null ? null : p.skills[s] * k[s]])) }));
+  $("normNote").textContent = on ? "(each skill's highest rating becomes " + target + ")" : "";
+  el.innerHTML = Object.keys(matrix).map(pos => {
+    const w = matrix[pos];
+    const ranked = view.map((p, i) => ({ p, s: score(p, w), raw: score(players[i], w) })).sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name)).slice(0, n);
+    const top = ranked.length ? ranked[0].s : 1;
+    const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
+    const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
+    const body = ranked.map((r, i) => { const pl = hl ? prefLevel(r.p, pos) : 0, below = useCut && r.raw < cut; return `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${i + 1}</td>
+      <td>${esc(r.p.name)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+      ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
+      <td class="num score">${r.s.toFixed(2)}${useCut && on ? `<div class="raw">raw ${r.raw.toFixed(2)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
+    return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
+  }).join("");
+}
+
+function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
+
+/* ---------- Loading files ---------- */
+async function handleFile(file) {
+  try {
+    let playerRows, matrixRows = null, note = "";
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".xlsx")) {
+      const sheets = await readXLSX(await file.arrayBuffer());
+      if (!sheets.length) throw new Error("No sheets found in the workbook.");
+      playerRows = sheets[0].rows;
+      matrixRows = (sheets[1] || {}).rows || null;
+      if (!matrixRows) note = " (no second sheet, using the matrix below)";
+    } else {
+      playerRows = parseCSV(await file.text());
+    }
+    loadData(playerRows, matrixRows, file.name, note);
+  } catch (e) { console.error(e); setStatus(e.message || String(e), "err"); }
+}
+
+function loadData(playerRows, matrixRows, label, note = "") {
+  const { players: ps, missing } = parsePlayers(playerRows);
+  if (!ps.length) throw new Error("No players with ratings were found.");
+  players = ps;
+  let msg = `Loaded ${ps.length} players from ${label}${note}.`, cls = "";
+  if (matrixRows) {
+    const m = parseMatrix(matrixRows);
+    if (m) { matrix = m; matrixSource = "sheet 2 of " + label; saveMatrix(); }
+    else { msg += " Couldn't read a matrix from sheet 2, so the previous matrix is being used."; cls = "warn"; }
+  }
+  if (missing.length) { msg += ` Missing skill columns: ${missing.join(", ")} (treated as 0).`; cls = "warn"; }
+  setStatus(msg, cls);
+  renderMatrix(); renderResults();
+}
+function saveMatrix() { try { localStorage.setItem(LS_KEY, JSON.stringify(matrix)); } catch(e){} }
+
+/* ---------- Wiring ---------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => fileInput.files[0] && handleFile(fileInput.files[0]));
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => e.dataTransfer.files[0] && handleFile(e.dataTransfer.files[0]));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => e.preventDefault());
+
+$("matrix").addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.p) return;
+  matrix[t.dataset.p][t.dataset.s] = parseFloat(t.value) || 0;
+  matrixSource = "edited"; $("matrixSource").textContent = "(source: edited)";
+  saveMatrix(); renderResults();
+});
+$("resetMatrix").addEventListener("click", () => {
+  matrix = structuredClone(DEFAULT_MATRIX); matrixSource = "default"; saveMatrix(); renderMatrix(); renderResults();
+});
+["topN","showSkills","showPrimary","highlight","cutoff","normOn","normTo"].forEach(id => $(id).addEventListener("input", renderResults));
+
+matrixSource = matrixSourceInit;
+renderMatrix();
+</script>
+</body>
+</html>
