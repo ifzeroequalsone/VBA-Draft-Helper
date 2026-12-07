@@ -499,7 +499,7 @@ function renderRoster() {
     standing[pos] = new Map(list.map((r, j) => [r.i, { rank: j + 1, s: r.s }]));
   }
   const short = s => s.slice(0, 3);
-  const head = `<tr><th></th><th>Player</th><th>Role</th><th class="num">Overall</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
+  const head = `<tr><th></th><th>Player</th><th>Role</th><th class="num">Overall</th><th class="num">Height</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
   const rows = picks.map((p, i) => {
     const v = calc.view[p.idx];
     const st = poss.map(pos => ({ pos, ...standing[pos].get(p.idx) }));
@@ -509,6 +509,7 @@ function renderRoster() {
     return `<tr class="${below ? "belowrow" : ""}"><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a></td>
       <td><select class="role" data-key="${esc(p.key)}"><option value="">–</option>${poss.map(pos => `<option value="${esc(pos)}"${pos === draftSource.get(p.key) ? " selected" : ""}>${esc(pos)}</option>`).join("")}</select></td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
+      <td class="num">${p.height ? esc(p.height) : "–"}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
       ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
       <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
