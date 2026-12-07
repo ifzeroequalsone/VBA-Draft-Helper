@@ -66,7 +66,7 @@
   /* Search */
   .search { margin:1rem 0; position:relative; max-width:440px; }
   .searchrow { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:1rem 0; } .searchrow .search { margin:0; flex:1 1 280px; }
-  .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; }
+  .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; } .needs-wrap summary { cursor:pointer; font-size:.85rem; font-weight:600; color:var(--brand); }
   #suggest .sugtop { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:flex-start; } #suggest .sugname { font-size:1.2rem; } #suggest ul { margin:.4rem 0 .6rem 1.1rem; padding:0; } #suggest li { margin:.2rem 0; font-size:.88rem; } #suggest .pc-head button { background:rgba(255,255,255,.15); color:#fff; }
   .search input { width:100%; padding:.55rem .85rem; border-radius:var(--r-md); box-shadow:var(--shadow-card); }
   #sresults { position:absolute; z-index:10; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-dropdown); max-height:320px; overflow:auto; }
@@ -176,7 +176,7 @@
       <legend>Suggestions</legend>
       <label title="How many players under the cut-off rating you are willing to draft. Once you have used them all, suggestions skip everyone below the line. Needs a cut-off rating to be set.">Below-the-line picks allowed <input id="belowAllowed" type="number" min="0" max="30" value="2"></label>
       <label title="How many picks other teams make before it is your turn again. Suggestions assume they take the highest-rated players, and show what that would cost you at each position.">Picks before my next turn <input id="gapPicks" type="number" min="0" max="60" value="6"></label>
-      <div class="needs-wrap"><span class="tag" title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</span><div id="needs" class="needs"></div></div>
+      <details class="needs-wrap"><summary title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</summary><div id="needs" class="needs"></div></details>
     </fieldset>
   </div>
   <div class="searchrow">
@@ -550,7 +550,7 @@ function renderRoster() {
 }
 /* ---------- Suggest a player ---------- */
 const SUG_KEY = "vb-suggest-v1";
-const DEFAULT_NEEDS = { libero: 1, setter: 2, middle: 3, outside: 3, opposite: 2 };
+const DEFAULT_NEEDS = { libero: 1, setter: 1, middle: 2, outside: 2, opposite: 1 };
 let sugCfg = { below: 2, gap: 6, needs: {} };
 try { Object.assign(sugCfg, JSON.parse(localStorage.getItem(SUG_KEY)) || {}); } catch (e) {}
 const saveSug = () => { try { localStorage.setItem(SUG_KEY, JSON.stringify(sugCfg)); } catch (e) {} };
