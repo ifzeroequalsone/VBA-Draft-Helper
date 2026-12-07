@@ -31,3 +31,13 @@ A player whose Primary is "No Preference" is treated as willing to play any posi
 In a player's pop-up, "I drafted them" (a pick of yours) or "Mark as drafted (someone else)" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too.
 
 Players you mark with "I drafted them" are also compiled, in pick order, in a "My draft picks" list under the search bar. Each has a Role dropdown that defaults to the position list you drafted them from (blank if drafted via search) and can be changed.
+
+## Suggest a player
+Two buttons next to the search bar recommend your next pick, using who you have drafted (and their Role), who is still available, your roster needs and your below-the-line allowance. **Suggest a player** only considers players for positions they list (primary, secondary, or no preference if that setting is on). **Suggest (ignore preferences)** considers every player at every position. Either shows the top pick with reasons, the next six, and an "I drafted them as ..." button; the suggestion refreshes as you draft.
+
+Settings (Suggestions card): *Below-the-line picks allowed* (needs a cut-off; once used up, everyone below the line is skipped), *Picks before my next turn* (how many players other teams take first), and *Roster needs* per position (default Libero 1, Setter 2, Middle 3, Outside 3, Opposite 2).
+
+How a candidate is valued at a position: 0.8 x scaled position score + 0.2 x overall rating (scaled to the same top) + 0.75 x "regret", the gap between them and the best you would likely still get at that position after the next picks (other teams are assumed to take the highest overall ratings). That is multiplied by 1 if the position still has an open need (0.3 if it is full, i.e. depth), by 1 / 0.93 / 0.88 for primary / secondary / no preference when preferences count, and by 0.9 for a below-the-line pick that the remaining spots do not force. Each result lists its reasons so you can overrule it.
+
+## Column matching
+Headers are matched forgivingly: Name / Full Name, Rating, Teams / Team Name, Member IDs / User Id, Primary / Primary Preferred Position, Secondary / Secondary Preferred Position, Height, and skill columns such as Serving, Serve rating, Pass/Set. Lookup columns like `Captain (from Team Name)` are ignored. If every player has a team (a past season's roster), teams are ignored and the status line says so.

@@ -65,6 +65,9 @@
 
   /* Search */
   .search { margin:1rem 0; position:relative; max-width:440px; }
+  .searchrow { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:1rem 0; } .searchrow .search { margin:0; flex:1 1 280px; }
+  .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; }
+  #suggest .sugtop { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:flex-start; } #suggest .sugname { font-size:1.2rem; } #suggest ul { margin:.4rem 0 .6rem 1.1rem; padding:0; } #suggest li { margin:.2rem 0; font-size:.88rem; } #suggest .pc-head button { background:rgba(255,255,255,.15); color:#fff; }
   .search input { width:100%; padding:.55rem .85rem; border-radius:var(--r-md); box-shadow:var(--shadow-card); }
   #sresults { position:absolute; z-index:10; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-dropdown); max-height:320px; overflow:auto; }
   #sresults div { padding:.5rem .85rem; cursor:pointer; display:flex; justify-content:space-between; gap:12px; }
@@ -169,11 +172,22 @@
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
     </fieldset>
+    <fieldset class="group">
+      <legend>Suggestions</legend>
+      <label title="How many players under the cut-off rating you are willing to draft. Once you have used them all, suggestions skip everyone below the line. Needs a cut-off rating to be set.">Below-the-line picks allowed <input id="belowAllowed" type="number" min="0" max="30" value="2"></label>
+      <label title="How many picks other teams make before it is your turn again. Suggestions assume they take the highest-rated players, and show what that would cost you at each position.">Picks before my next turn <input id="gapPicks" type="number" min="0" max="60" value="6"></label>
+      <div class="needs-wrap"><span class="tag" title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</span><div id="needs" class="needs"></div></div>
+    </fieldset>
   </div>
-  <div class="search">
-    <input id="search" placeholder="Search for a player to see their card…" autocomplete="off">
-    <div id="sresults" hidden></div>
+  <div class="searchrow">
+    <div class="search">
+      <input id="search" placeholder="Search for a player to see their card…" autocomplete="off">
+      <div id="sresults" hidden></div>
+    </div>
+    <button id="sugPref" class="primary" title="Best next pick for your team: counts who you have drafted, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or no preference).">Suggest a player</button>
+    <button id="sugAny" title="Same, but ignores which positions players list: it picks purely on how well they would fill your needs at any position.">Suggest (ignore preferences)</button>
   </div>
+  <div id="suggest"></div>
   <div id="roster"></div>
   <div id="playerCard"></div>
 
@@ -302,22 +316,30 @@ async function readXLSX(buf) {
 
 /* ---------- Interpreting the data ---------- */
 const norm = s => String(s ?? "").trim().toLowerCase();
+// Lowercase, collapse spaces, tighten "Pass / Set" to "pass/set", drop stray punctuation, and strip a leading BOM.
+const cleanHeader = s => norm(s).replace(/^﻿/, "").replace(/\s*\/\s*/g, "/").replace(/[^a-z0-9/()\s]/g, " ").replace(/\s+/g, " ").trim();
+// Skill columns: "Serving", "Serve rating", "Pass/Set", "Attack score"... (a trailing rating/skill/score word is ignored).
+const skillAlias = h => ALIASES[h] || ALIASES[h.replace(/\s+(rating|skill|score)$/, "")] || [];
 const num = v => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? null : n; };
 
 function parsePlayers(rows) {
   const hi = rows.findIndex(r => r.some(c => norm(c) !== ""));
   if (hi < 0) throw new Error("The player sheet is empty.");
-  const header = rows[hi].map(norm);
+  const header = rows[hi].map(cleanHeader);
   const skillCols = {}; // skill -> column index
-  header.forEach((h, i) => (ALIASES[h] || []).forEach(sk => { if (!(sk in skillCols)) skillCols[sk] = i; }));
+  header.forEach((h, i) => skillAlias(h).forEach(sk => { if (!(sk in skillCols)) skillCols[sk] = i; }));
   const missing = SKILLS.filter(s => !(s in skillCols));
-  const nameCol = header.findIndex(h => h === "name" || h === "player" || h === "player name");
+  // Columns are matched by name, forgivingly: exact known names first, then looser patterns. Lookup columns like
+  // "Captain (from Team Name)" are ignored so they can't be mistaken for the real thing.
+  const col = (exact, loose) => { const ok = header.map(h => h && !h.includes("(from")); let i = exact.map(h => header.findIndex((x, j) => ok[j] && x === h)).find(i => i >= 0); if (i === undefined && loose) i = header.findIndex((x, j) => ok[j] && loose.test(x)); return i === undefined ? -1 : i; };
+  const nameCol = col(["name", "player", "player name", "full name", "fullname", "member name", "athlete"], /\bname\b/);
   if (nameCol < 0) throw new Error("Couldn't find a \"Name\" column in the player sheet.");
-  const ratingCol = ["rating", "overall", "overall rating", "overall score"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-  const teamCol = ["teams", "team"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-  const idCol = ["member ids", "member id", "id"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-  const heightCol = ["height", "ht"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
-  const primCol = header.indexOf("primary"), secCol = header.indexOf("secondary");
+  const ratingCol = col(["rating", "overall", "overall rating", "overall score", "total rating"], /^(overall|rating)\b/);
+  const teamCol = col(["teams", "team", "team name", "teamname"], /^teams?\b/);
+  const idCol = col(["member ids", "member id", "user id", "userid", "player id", "id"], /\bids?$/);
+  const heightCol = col(["height", "ht"], /height/);
+  const primCol = col(["primary", "primary position", "primary preferred position", "primary preferred"], /^primary\b/);
+  const secCol = col(["secondary", "secondary position", "secondary preferred position", "secondary preferred"], /^secondary\b/);
   const out = [];
   for (const r of rows.slice(hi + 1)) {
     const name = String(r[nameCol] ?? "").trim();
@@ -329,14 +351,17 @@ function parsePlayers(rows) {
     const id = idCol >= 0 ? String(r[idCol] ?? "").trim() : "";
     out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
   }
-  return { players: out, missing };
+  // A sheet where everyone has a team is a past season's roster: teams there say nothing about who is still available.
+  let teamsIgnored = false;
+  if (out.length && out.every(p => p.team)) { out.forEach(p => { p.team = ""; }); teamsIgnored = true; }
+  return { players: out, missing, teamsIgnored };
 }
 
 function parseMatrix(rows) {
   const hi = rows.findIndex(r => r.some(c => norm(c) === "position"));
   if (hi < 0) return null;
-  const header = rows[hi].map(norm), cols = {};
-  header.forEach((h, i) => (ALIASES[h] || []).forEach(sk => { if (!(sk in cols) && h !== "pass/set") cols[sk] = i; }));
+  const header = rows[hi].map(cleanHeader), cols = {};
+  header.forEach((h, i) => skillAlias(h).forEach(sk => { if (!(sk in cols) && h !== "pass/set") cols[sk] = i; }));
   if (Object.keys(cols).length < 3) return null;
   const pc = header.indexOf("position"), m = {};
   for (const r of rows.slice(hi + 1)) {
@@ -374,6 +399,7 @@ function renderMatrix() {
   $("matrix").innerHTML = `<tr><th>Position</th>${SKILLS.map(s => `<th class="num">${s}</th>`).join("")}</tr>` +
     poss.map(p => `<tr><td>${esc(p)}</td>${SKILLS.map(s => `<td class="num"><input type="number" step="0.05" min="0" data-p="${esc(p)}" data-s="${s}" value="${matrix[p][s] ?? 0}"></td>`).join("")}</tr>`).join("");
   $("matrixSource").textContent = "(source: " + matrixSource + ")";
+  renderNeeds();
 }
 
 // "Outside Hitter" / "Outside" / "Middle Blocker" / "Middle" all compare equal; "No Preference" matches nothing.
@@ -391,7 +417,7 @@ function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
   const el = $("results"), minPref = Math.max(0, parseInt($("minPref").value, 10) || 0);
-  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); return; }
+  if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); renderSuggest(); return; }
   const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
   const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
   // Per-skill reference rating (highest, or a percentile so a few outliers don't squash everyone else) becomes the target.
@@ -434,6 +460,7 @@ function renderResults() {
   }).join("");
 renderCard();
 renderRoster();
+renderSuggest();
 }
 
 function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
@@ -457,7 +484,7 @@ async function handleFile(file) {
 }
 
 function loadData(playerRows, matrixRows, label, note = "") {
-  const { players: ps, missing } = parsePlayers(playerRows);
+  const { players: ps, missing, teamsIgnored } = parsePlayers(playerRows);
   if (!ps.length) throw new Error("No players with ratings were found.");
   players = ps; players.forEach((p, i) => p.idx = i); selected = null; $("search").value = "";
   let msg = `Loaded ${ps.length} players from ${label}${note}.`, cls = "";
@@ -466,7 +493,8 @@ function loadData(playerRows, matrixRows, label, note = "") {
     if (m) { matrix = m; matrixSource = "sheet 2 of " + label; saveMatrix(); }
     else { msg += " Couldn't read a matrix from sheet 2, so the previous matrix is being used."; cls = "warn"; }
   }
-  if (missing.length) { msg += ` Missing skill columns: ${missing.join(", ")} (treated as 0).`; cls = "warn"; }
+  if (teamsIgnored) { msg += " Every player had a team listed (a past season?), so teams are ignored and everyone counts as available."; cls = "warn"; }
+  if (missing.length) { msg +=` Missing skill columns: ${missing.join(", ")} (treated as 0).`; cls = "warn"; }
   setStatus(msg, cls);
   renderMatrix(); renderResults();
 }
@@ -520,6 +548,114 @@ function renderRoster() {
     <div class="tablewrap"><table>${head}${rows}</table></div>
     <div class="tag" style="margin:6px 0">Skill columns are ${calc.on ? "scaled" : "raw"} ratings; position columns show rank among the whole sheet and the ${calc.on ? "scaled " : ""}score. Green = primary position, amber = secondary. Role defaults to the list I drafted them from; change it any time.</div></section>`;
 }
+/* ---------- Suggest a player ---------- */
+const SUG_KEY = "vb-suggest-v1";
+const DEFAULT_NEEDS = { libero: 1, setter: 2, middle: 3, outside: 3, opposite: 2 };
+let sugCfg = { below: 2, gap: 6, needs: {} };
+try { Object.assign(sugCfg, JSON.parse(localStorage.getItem(SUG_KEY)) || {}); } catch (e) {}
+const saveSug = () => { try { localStorage.setItem(SUG_KEY, JSON.stringify(sugCfg)); } catch (e) {} };
+const needFor = pos => Number.isFinite(sugCfg.needs[pos]) ? sugCfg.needs[pos] : (DEFAULT_NEEDS[posKey(pos)] ?? 1);
+function renderNeeds() {
+  $("needs").innerHTML = Object.keys(matrix).map(pos => `<span>${esc(pos)} <input type="number" min="0" max="12" data-need="${esc(pos)}" value="${needFor(pos)}"></span>`).join("");
+}
+let suggestMode = null;   // null (closed), "pref" (respect listed positions) or "any" (ignore them)
+
+// Scores every available player at every position he/she could fill and returns them best-first.
+//   value at a position = 0.8 x scaled position score + 0.2 x overall rating (scaled to the same top), plus 0.75 x "regret":
+//   how much better this player is than the best you would likely still get at that position after the other teams' picks
+//   (they are assumed to take the highest overall ratings). Then x1 if the position still has an open need (0.3 if it is
+//   already full, i.e. depth only), x1 / 0.93 / 0.88 for primary / secondary / no preference when preferences count,
+//   and x0.9 for a below-the-line pick that is not forced by the number of spots left.
+function suggest(mode) {
+  const poss = Object.keys(matrix), anyPos = mode === "any";
+  const useCut = calc.useCut, cut = calc.cut, acceptNP = $("acceptNoPref").checked;
+  const below = p => useCut && p.overall !== null && p.overall < cut;
+  const sc = {}; for (const pos of poss) sc[pos] = calc.view.map(v => score(v, matrix[pos]));
+  const topScale = Math.max(1e-9, ...poss.flatMap(pos => sc[pos]));
+  const needs = {}, filled = {}; poss.forEach(pos => { needs[pos] = needFor(pos); filled[pos] = 0; });
+  const mine = players.filter(p => !p.team && drafted.get(p.key) === "me");
+  for (const p of mine) {
+    let pos = draftSource.get(p.key);
+    if (!poss.includes(pos)) {   // no Role chosen: put them where they fit best among the open needs
+      const open = poss.filter(q => filled[q] < needs[q]), pool0 = open.length ? open : poss, listed = pool0.filter(q => prefLevel(p, q));
+      pos = (listed.length ? listed : pool0).reduce((a, b) => sc[b][p.idx] > sc[a][p.idx] ? b : a);
+    }
+    filled[pos]++;
+  }
+  const spotsLeft = poss.reduce((n, pos) => n + Math.max(0, needs[pos] - filled[pos]), 0);
+  const usedBelow = mine.filter(below).length, belowLeft = useCut ? Math.max(0, sugCfg.below - usedBelow) : Infinity;
+  const pool = players.filter(isAvailable);
+  const mayPick = p => !(below(p) && belowLeft <= 0);
+  const okAt = (p, pos) => { if (anyPos) return true; const l = prefLevel(p, pos); return !!l && (l !== 3 || acceptNP); };
+  const ov = p => p.overall ?? 0, maxOv = Math.max(0, ...pool.map(ov));
+  const byOverall = pool.slice().sort((a, b) => ov(b) - ov(a));
+  const rows = [];
+  for (const c of pool) {
+    if (!mayPick(c)) continue;
+    const taken = new Set();
+    for (const q of byOverall) { if (taken.size >= sugCfg.gap) break; if (q !== c) taken.add(q.idx); }
+    let best = null;
+    for (const pos of poss) {
+      if (!okAt(c, pos)) continue;
+      const s = sc[pos][c.idx], pl = prefLevel(c, pos);
+      let wait = 0, rank = 1, cands = 1;
+      for (const q of pool) {
+        if (q === c || !mayPick(q) || !okAt(q, pos)) continue;
+        const qs = sc[pos][q.idx]; cands++;
+        if (qs > s) rank++;
+        if (!taken.has(q.idx) && qs > wait) wait = qs;
+      }
+      const open = needs[pos] - filled[pos], full = spotsLeft <= 0, regret = Math.max(0, s - wait);
+      const ovN = c.overall === null || !maxOv ? s : c.overall / maxOv * topScale;
+      let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.93, 3: 0.88 }[pl] ?? 1)) * (0.8 * s + 0.2 * ovN + 0.75 * regret);
+      if (below(c) && belowLeft !== Infinity && spotsLeft > belowLeft) u *= 0.9;
+      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u };
+    }
+    if (best) rows.push(best);
+  }
+  rows.sort((a, b) => b.u - a.u || a.c.name.localeCompare(b.c.name));
+  return { rows, poss, needs, filled, spotsLeft, usedBelow, belowLeft, anyPos, below, mine: mine.length };
+}
+
+function suggestReasons(r, S) {
+  const c = r.c, L = [], n = $("gapPicks").value || 0;
+  const orank = c.overall === null ? 0 : 1 + players.filter(q => q.overall !== null && q.overall > c.overall).length;
+  L.push(r.open > 0 && !r.full
+    ? `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`
+    : `Depth pick: ${r.full ? "your roster needs are all filled" : `your ${esc(r.pos)} spots are already filled`}, so this is a bench-level value.`);
+  L.push(`Scaled ${esc(r.pos)} score <b>${r.s.toFixed(2)}</b>, #${r.rank} of the ${r.cands} available candidates for that position${S.anyPos ? " (anyone counts)" : ""}.`);
+  L.push(r.regret >= 0.25
+    ? `Waiting would cost you: after about ${S.gapUsed} other picks the best ${esc(r.pos)} you would likely still get scores ${r.wait.toFixed(2)}, ${r.regret.toFixed(2)} lower.`
+    : `Little urgency: someone about as good at ${esc(r.pos)} should still be there on your next turn.`);
+  if (S.anyPos) L.push(r.pl ? `Also lists ${esc(r.pos)} (${PREF_NAME[r.pl].toLowerCase()}).` : `Does not list ${esc(r.pos)} (listed: ${esc([c.primary, c.secondary].filter(Boolean).join(" / ") || "none")}), so this ignores their preference.`);
+  else L.push(`Lists ${esc(r.pos)} as ${PREF_NAME[r.pl].toLowerCase()}${r.pl === 3 ? " (happy to play anywhere)" : ""}.`);
+  if (S.below(c)) L.push(`Below the line: uses one of your below-the-line picks (${S.belowLeft - 1} left after this).`);
+  if (c.overall !== null) L.push(`Overall rating ${fmt(c.overall)} (#${orank} of ${players.length}).`);
+  return L;
+}
+
+function renderSuggest() {
+  const box = $("suggest");
+  if (!suggestMode) { box.innerHTML = ""; return; }
+  if (!calc || !players.length) { box.innerHTML = `<section class="card"><div class="tag">Load a spreadsheet first.</div></section>`; return; }
+  const S = suggest(suggestMode); S.gapUsed = Math.max(0, parseInt($("gapPicks").value, 10) || 0);
+  const title = S.anyPos ? "Suggested pick (ignoring position preferences)" : "Suggested pick (respecting position preferences)";
+  const status = `<div class="tag" style="margin:.4rem 0">Roster so far: ${S.poss.map(pos => `${esc(pos)} ${S.filled[pos]}/${S.needs[pos]}`).join(" · ")} (${S.mine} drafted, ${S.spotsLeft} spot${S.spotsLeft === 1 ? "" : "s"} still open). ${calc.useCut ? `Below-the-line picks: ${S.usedBelow} of ${sugCfg.below} used${S.belowLeft <= 0 ? " — none left, so everyone below the line is skipped" : ""}.` : "No cut-off rating is set, so there is no below-the-line limit."}</div>`;
+  const head = `<div class="pc-head"><h2>${title}</h2><button id="sugClose">Close</button></div>`;
+  if (!S.rows.length) {
+    const onlyBelow = S.belowLeft <= 0 && players.some(p => isAvailable(p) && S.below(p));
+    box.innerHTML = `<section class="card">${head}${status}<div class="tag">${onlyBelow ? "Everyone left who fits is below the line and your below-the-line allowance is used up. Raise “Below-the-line picks allowed” or lower the cut-off to see more." : `No eligible player is left${S.anyPos ? "" : " who lists a position you can use. Try “Suggest (ignore preferences)”"}.`}</div></section>`; return;
+  }
+  const top = S.rows[0], alts = S.rows.slice(1, 7);
+  const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
+  const altRows = alts.map(r => `<tr><td class="rank">${S.rows.indexOf(r) + 1}</td><td><a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${r.s.toFixed(2)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>`).join("");
+  box.innerHTML = `<section class="card">${head}${status}
+    <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
+      <ul>${suggestReasons(top, S).map(t => `<li>${t}</li>`).join("")}</ul></div>
+      <button class="primary sugDraft" data-i="${top.c.idx}" data-pos="${esc(top.pos)}">I drafted them as ${esc(top.pos)}</button></div>
+    ${alts.length ? `<div class="tablewrap"><table><tr><th></th><th>Next best</th><th>Position</th><th class="num">Score</th><th class="num">Rating</th><th class="num">Height</th><th>Note</th></tr>${altRows}</table></div>` : ""}</section>`;
+}
+
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
 let calc = null;       // latest scaling info from renderResults
@@ -630,6 +766,21 @@ $("playerCard").addEventListener("click", e => {
   drafted.delete(p.key);                       // delete first so a re-pick lands at the end of my pick order
   draftSource.delete(p.key);
   if (b.dataset.by) { drafted.set(p.key, b.dataset.by); if (openSource) draftSource.set(p.key, openSource); }
+  saveDrafted(); renderResults();
+});
+$("belowAllowed").value = sugCfg.below; $("gapPicks").value = sugCfg.gap;
+const readSug = () => { sugCfg.below = Math.max(0, parseInt($("belowAllowed").value, 10) || 0); sugCfg.gap = Math.max(0, parseInt($("gapPicks").value, 10) || 0); saveSug(); renderResults(); };
+["belowAllowed", "gapPicks"].forEach(id => $(id).addEventListener("input", readSug));
+$("needs").addEventListener("input", e => { const t = e.target; if (!t.dataset.need) return; sugCfg.needs[t.dataset.need] = Math.max(0, parseInt(t.value, 10) || 0); saveSug(); renderResults(); });
+const openSuggest = mode => { suggestMode = mode; renderSuggest(); $("suggest").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+$("sugPref").addEventListener("click", () => openSuggest("pref"));
+$("sugAny").addEventListener("click", () => openSuggest("any"));
+$("suggest").addEventListener("click", e => {
+  if (e.target.id === "sugClose") { suggestMode = null; renderSuggest(); return; }
+  const a = e.target.closest("a.pname"); if (a) { selectPlayer(+a.dataset.i); return; }
+  const b = e.target.closest(".sugDraft"); if (!b) return;
+  const p = players[+b.dataset.i]; if (!p || p.team) return;
+  drafted.delete(p.key); drafted.set(p.key, "me"); draftSource.set(p.key, b.dataset.pos);
   saveDrafted(); renderResults();
 });
 matrixSource = matrixSourceInit;
