@@ -98,7 +98,6 @@
   #roster tr.belowrow td { background:#fbdada; } #roster tr.belowrow td.p1 { background:var(--success-bg); } #roster tr.belowrow td.p2 { background:#fff8e1; }
   /* red outline drawn inside the cell so flagged rows keep the same height */  tr.below td { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error); }  tr.below td:first-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset 2px 0 0 var(--error); }  tr.below td:last-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset -2px 0 0 var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
-  .bar { height:4px; background:var(--brand-mid); border-radius:2px; opacity:.45; margin-top:3px; }
 
   /* Badges: pills */
   .badge { font-size:.52rem; font-weight:700; padding:1px 5px; border-radius:20px; margin-left:.3rem; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; vertical-align:middle; }
@@ -314,6 +313,7 @@ function parsePlayers(rows) {
   const ratingCol = ["rating", "overall", "overall rating", "overall score"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
   const teamCol = ["teams", "team"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
   const idCol = ["member ids", "member id", "id"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
+  const heightCol = ["height", "ht"].map(h => header.indexOf(h)).find(i => i >= 0) ?? -1;
   const primCol = header.indexOf("primary"), secCol = header.indexOf("secondary");
   const out = [];
   for (const r of rows.slice(hi + 1)) {
@@ -324,7 +324,7 @@ function parsePlayers(rows) {
     if (!any) continue;
     const team = teamCol >= 0 ? String(r[teamCol] ?? "").trim() : "";
     const id = idCol >= 0 ? String(r[idCol] ?? "").trim() : "";
-    out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
+    out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
   }
   return { players: out, missing };
 }
@@ -355,6 +355,15 @@ function score(player, w) {
 /* ---------- Rendering ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+// Heights come as 6'-3, 6'3", 6-3, or plain inches (71); show them as 6'3". Anything unrecognized is shown as typed.
+function fmtHeight(v) {
+  const t = String(v ?? "").trim(); if (!t) return "";
+  let m = t.match(/^(\d)\s*(?:'|ft|-|\s)\s*-?\s*(\d{1,2})?\s*(?:"|in)?$/i);
+  if (m) return `${m[1]}'${m[2] || 0}"`;
+  m = t.match(/^(\d{2})(?:\.\d+)?\s*(?:"|in)?$/i);
+  if (m && +m[1] >= 48 && +m[1] <= 96) return `${Math.floor(+m[1] / 12)}'${+m[1] % 12}"`;
+  return t;
+}
 const fmt = n => n === null ? "–" : (Math.round(n * 100) / 100).toString();
 
 function renderMatrix() {
@@ -404,14 +413,13 @@ function renderResults() {
     const have = ranked.filter(r => prefLevel(r.p, pos)).length;
     const extras = have < minPref ? all.slice(n).filter(r => prefLevel(r.p, pos)).slice(0, minPref - have) : [];
     const rows = [...ranked, ...extras];
-    const top = ranked.length ? ranked[0].s : 1;
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
     const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary or secondary) in the top ${n}.` : `No ${esc(pos)} (primary or secondary) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" : "one who lists it"}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
-      <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
+      <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("");
 renderCard();
@@ -529,7 +537,7 @@ function renderCard() {
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
   box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
-    <div class="formula">${listed ? `Listed: ${listed}` : ""}</div>
+    <div class="formula">${[listed ? `Listed: ${listed}` : "", p.height ? `Height: ${esc(p.height)}` : ""].filter(Boolean).join(" &middot; ")}</div>
     ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}
     <div class="draftbox">${p.team
       ? `<span class="badge bu">On team</span> <b>${esc(p.team)}</b> &mdash; already on a team, so not eligible to be drafted.`
