@@ -159,6 +159,7 @@
       <legend>Lists</legend>
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
       <label title="If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept no preference as a position</label>
       <label title="Players whose overall Rating from the sheet is under this are tagged &quot;Below the line&quot;.">Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
     </fieldset>
     <fieldset class="group">
@@ -418,13 +419,14 @@ function renderResults() {
     const all = everyone.filter(r => isAvailable(r.p) && !(hideBelow && r.p.overall !== null && r.p.overall < cut));
     const ranked = all.slice(0, n);
     // Fewer than minPref players in the top N list this position? Add the next best-rated available ones who do, at the bottom.
-    const have = ranked.filter(r => prefLevel(r.p, pos)).length;
-    const extras = have < minPref ? all.slice(n).filter(r => prefLevel(r.p, pos)).slice(0, minPref - have) : [];
+    const acceptNP = $("acceptNoPref").checked, counts = r => { const l = prefLevel(r.p, pos); return l && (l !== 3 || acceptNP); };
+    const have = ranked.filter(counts).length;
+    const extras = have < minPref ? all.slice(n).filter(counts).slice(0, minPref - have) : [];
     const rows = [...ranked, ...extras];
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary or no preference) in the top ${n}.` : `No ${esc(pos)} (primary, secondary or no preference) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it or have no preference" : "one who lists it or has no preference"}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
@@ -587,10 +589,13 @@ $("matrix").addEventListener("input", e => {
 $("resetMatrix").addEventListener("click", () => {
   matrix = structuredClone(DEFAULT_MATRIX); matrixSource = "default"; saveMatrix(); renderMatrix(); renderResults();
 });
+const NOPREF_KEY = "vb-accept-nopref-v1";
+try { if (localStorage.getItem(NOPREF_KEY) === "0") $("acceptNoPref").checked = false; } catch (e) {}
+$("acceptNoPref").addEventListener("change", () => { try { localStorage.setItem(NOPREF_KEY, $("acceptNoPref").checked ? "1" : "0"); } catch (e) {} });
 const SHOWBELOW_KEY = "vb-show-below-v1";
 try { if (localStorage.getItem(SHOWBELOW_KEY) === "0") $("showBelow").checked = false; } catch (e) {}
 $("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHOWBELOW_KEY, $("showBelow").checked ? "1" : "0"); } catch (e) {} });
-["topN","minPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","minPref","acceptNoPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {

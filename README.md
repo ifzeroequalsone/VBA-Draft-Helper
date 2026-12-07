@@ -25,7 +25,7 @@ A cut-off rating (compared against the overall `Rating` column from the sheet, n
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).
 
-A player whose Primary is "No Preference" is treated as willing to play any position: they get a small grey "No pref" tag (hover for the explanation) in every list and the card, no row highlight, and they count as preferred players for the Minimum preferred players logic in all five lists. A "No Preference" Secondary just means no second choice and is ignored.
+A player whose Primary is "No Preference" is treated as willing to play any position: they get a small grey "No pref" tag (hover for the explanation) in every list and the card, no row highlight, and they count as preferred players for the Minimum preferred players logic in all five lists. Untick **Accept no preference as a position** (Lists card) to stop counting them, so the extras only come from players who actually list the position; they still keep their tag. A "No Preference" Secondary just means no second choice and is ignored.
 
 ## Drafting
 In a player's pop-up, "I drafted them" (a pick of yours) or "Mark as drafted (someone else)" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too.
