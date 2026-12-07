@@ -19,7 +19,7 @@ The card also shows the sheet's overall `Rating` column when present. Normalizat
 
 Search for a player (or click a name in any list) to open their card in a pop-up (close with Esc, the Close button or by clicking outside): raw and scaled skill ratings, plus raw score, scaled score and rank at every position.
 
-A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag.
+A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag. The "Show players below the line" checkbox (Display, on by default, remembered in this browser) can hide them from the position lists once you no longer want any: the lists refill with the next available players and the minimum-preferred extras skip them too, while true ranks, search and My draft picks are unchanged. It only has an effect when a cut-off is set.
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).
 
