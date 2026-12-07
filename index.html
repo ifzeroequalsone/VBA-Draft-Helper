@@ -164,6 +164,7 @@
     </fieldset>
     <fieldset class="group">
       <legend>Display</legend>
+      <label title="Uncheck to hide players under the cut-off rating from the lists (e.g. once you have drafted all you want from below the line). Only applies when a cut-off is set; search and My draft picks are unaffected."><input id="showBelow" type="checkbox" checked> Show players below the line</label>
       <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
@@ -403,7 +404,9 @@ function renderResults() {
     // Ranks always count everyone, so drafted / on-a-team players keep their place in the rankings.
     const everyone = view.map((p, i) => ({ p, name: p.name, s: score(p, w), raw: score(players[i], w) })).sort(rankCmp).map((r, i) => ({ ...r, rank: i + 1 }));
     // The visible list is the top N of whoever is still available.
-    const all = everyone.filter(r => isAvailable(r.p));
+    // With "Show players below the line" off, players under the cut-off are skipped too (they keep their true rank).
+    const hideBelow = useCut && !$("showBelow").checked;
+    const all = everyone.filter(r => isAvailable(r.p) && !(hideBelow && r.p.overall !== null && r.p.overall < cut));
     const ranked = all.slice(0, n);
     // Fewer than minPref players in the top N list this position? Add the next best-rated available ones who do, at the bottom.
     const have = ranked.filter(r => prefLevel(r.p, pos)).length;
@@ -575,7 +578,10 @@ $("matrix").addEventListener("input", e => {
 $("resetMatrix").addEventListener("click", () => {
   matrix = structuredClone(DEFAULT_MATRIX); matrixSource = "default"; saveMatrix(); renderMatrix(); renderResults();
 });
-["topN","minPref","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+const SHOWBELOW_KEY = "vb-show-below-v1";
+try { if (localStorage.getItem(SHOWBELOW_KEY) === "0") $("showBelow").checked = false; } catch (e) {}
+$("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHOWBELOW_KEY, $("showBelow").checked ? "1" : "0"); } catch (e) {} });
+["topN","minPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
