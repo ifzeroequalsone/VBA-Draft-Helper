@@ -103,6 +103,7 @@
   /* Badges: pills */
   .badge { font-size:.52rem; font-weight:700; padding:1px 5px; border-radius:20px; margin-left:.3rem; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; vertical-align:middle; }
   .badge.b1 { background:var(--success); color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
+  .badge.b3 { background:#b0bec5; color:#37474f; }
   .badge.bl { background:var(--error); color:#fff; } .badge.bu { background:#78909c; color:#fff; }
   .legend { font-size:.8rem; color:var(--mute); }
 
@@ -158,14 +159,14 @@
     <fieldset class="group">
       <legend>Lists</legend>
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
-      <label title="If a list has fewer primary/secondary players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <label title="If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
       <label title="Players whose overall Rating from the sheet is under this are tagged &quot;Below the line&quot;.">Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
     </fieldset>
     <fieldset class="group">
       <legend>Display</legend>
       <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
-      <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span></span></label>
+      <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
     </fieldset>
   </div>
   <div class="search">
@@ -366,7 +367,11 @@ function renderMatrix() {
 
 // "Outside Hitter" / "Outside" / "Middle Blocker" / "Middle" all compare equal; "No Preference" matches nothing.
 const posKey = s => norm(s).replace(/\b(hitter|blocker)\b/g, "").replace(/\s+/g, " ").trim();
-function prefLevel(p, pos) { const k = posKey(pos); return k && posKey(p.primary) === k ? 1 : k && posKey(p.secondary) === k ? 2 : 0; }
+// 1 = primary, 2 = secondary, 3 = no preference (primary is "No Preference": happy to play anywhere), 0 = neither.
+const isNoPref = s => /^(no preference|none|any|anywhere)$/.test(norm(s));
+function prefLevel(p, pos) { const k = posKey(pos); return !k ? 0 : posKey(p.primary) === k ? 1 : posKey(p.secondary) === k ? 2 : isNoPref(p.primary) ? 3 : 0; }
+const PREF_NAME = { 1: "Primary", 2: "Secondary", 3: "No pref" };
+const prefBadge = pl => pl ? `<span class="badge b${pl}"${pl === 3 ? ` title="Listed No Preference: willing to play any position, so counted as preferred for every list"` : ""}>${PREF_NAME[pl]}</span>` : "";
 
 // Ranking order: scaled score, then raw score (scaling/capping can create ties), then name as a last resort.
 const EPS = 1e-9;
@@ -408,8 +413,8 @@ function renderResults() {
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary or secondary) in the top ${n}.` : `No ${esc(pos)} (primary or secondary) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" : "one who lists it"}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
-      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary or no preference) in the top ${n}.` : `No ${esc(pos)} (primary, secondary or no preference) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it or have no preference" : "one who lists it or has no preference"}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="bar" style="width:${Math.max(4, r.s / top * 100)}%;margin-left:auto"></div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
@@ -524,7 +529,7 @@ function renderCard() {
     const me = { name: v.name, s: mine, raw: score(p, w) };
     const rank = 1 + calc.view.filter((q, i) => rankCmp({ name: q.name, s: score(q, w), raw: score(players[i], w) }, me) < 0).length;
     const raw = score(p, w), pl = prefLevel(p, pos);
-    return `<tr><td>${esc(pos)}${pl ? `<span class="badge b${pl}">${pl === 1 ? "Primary" : "Secondary"}</span>` : ""}</td>
+    return `<tr><td>${esc(pos)}${prefBadge(pl)}</td>
       <td class="num">${raw.toFixed(2)}</td><td class="num">${mine.toFixed(2)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");

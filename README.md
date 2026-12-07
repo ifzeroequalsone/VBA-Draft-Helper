@@ -11,7 +11,7 @@ Player sheet needs a `Name` column plus skill columns (`Serving`, `Pass/Set` or 
 ## Scoring
 `score = Σ(weight × skill) / Σ(weights)` per position, so scores stay on the same scale as the ratings. By default each skill is first rescaled so its highest rating in the data equals 7 (configurable). If the data has a single combined `Pass/Set` column, it feeds both the Passing and Setting weights.
 
-If a list has fewer than the chosen number of primary/secondary players for its position (default 1), the next best-rated available players who list it are added below the list with their true ranks.
+If a list has fewer than the chosen number of primary/secondary/no-preference players for its position (default 1), the next best-rated available players who list it or have no preference are added below the list with their true ranks.
 
 Ties in the scaled score are broken by the raw score (alphabetical only if those tie too).
 
@@ -22,6 +22,8 @@ Search for a player (or click a name in any list) to open their card in a pop-up
 A cut-off rating (compared against the overall `Rating` column from the sheet, not the position scores) outlines players below it in red with a "Below the line" tag.
 
 Players whose listed Primary/Secondary position matches a card are highlighted (green = primary, amber = secondary).
+
+A player whose Primary is "No Preference" is treated as willing to play any position: they get a small grey "No pref" tag (hover for the explanation) in every list and the card, no row highlight, and they count as preferred players for the Minimum preferred players logic in all five lists. A "No Preference" Secondary just means no second choice and is ignored.
 
 ## Drafting
 In a player's pop-up, "I drafted them" (a pick of yours) or "Mark as drafted (someone else)" removes them from the top lists (saved in this browser). They keep their true rank, so the lists show the top N of who is still available, with gaps in the rank numbers. Players with a value in the `Teams` column are already on a team: they can't be drafted and are hidden from the lists too.
