@@ -50,3 +50,6 @@ A sixth list, **Overall**, ranks available players by the sheet's overall `Ratin
 
 ## Rank numbers
 The number at the left of every list row (the five position cards, the Overall card and the "other good options" under Suggest a player) is the player's **overall rank** by the sheet's Rating, since that is the order players are drafted in. The position lists are still ordered by position score; the rank column just shows where each player sits overall. The player card's per-position table keeps its position ranks.
+
+## Disclaimer
+This is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by VBA, and its rankings, scores, tags and suggestions are not the opinions or views of VBA.
