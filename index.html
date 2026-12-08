@@ -158,6 +158,7 @@
         <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select></label>
       <label><input id="normCap" type="checkbox"> Cap at the top of the scale</label>
       <span class="tag" id="normNote"></span>
+      <label title="Show each scaled score as a division tag (Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1) followed by the score. Uses a 7-point scale, so it is rescaled if you normalize to something else."><input id="divTags" type="checkbox"> Show scores as divisions</label>
     </fieldset>
     <fieldset class="group">
       <legend>Lists</legend>
@@ -169,7 +170,6 @@
     <fieldset class="group">
       <legend>Display</legend>
       <label title="Uncheck to hide players under the cut-off rating from the lists (e.g. once you have drafted all you want from below the line). Only applies when a cut-off is set; search and My draft picks are unaffected."><input id="showBelow" type="checkbox" checked> Show players below the line</label>
-      <label title="Show each scaled score as a division tag (Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1) followed by the score. Uses a 7-point scale, so it is rescaled if you normalize to something else."><input id="divTags" type="checkbox"> Show scores as divisions</label>
       <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
