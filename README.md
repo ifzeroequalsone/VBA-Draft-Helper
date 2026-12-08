@@ -49,6 +49,8 @@ Tick **Show scores as divisions** (bottom of the Scoring card) to show each scal
 A sixth list, **Overall**, ranks available players by the sheet's overall `Rating` with no position weighting (shown as-is, never scaled; no preference tags). It follows the same Show top N, below-the-line outline/hide toggle and drafting rules as the position lists, and opening a player from it doesn't set a Role.
 
 ## Rank numbers
+Typing a number (or `#12`) in the search box finds the player with that overall rank; the dropdown shows each match's rank.
+
 The number at the left of every list row (the five position cards, the Overall card and the "other good options" under Suggest a player) is the player's **overall rank** by the sheet's Rating, since that is the order players are drafted in. The position lists are still ordered by position score; the rank column just shows where each player sits overall. The player card's per-position table keeps its position ranks.
 
 ## Disclaimer

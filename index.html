@@ -184,7 +184,7 @@
   </div>
   <div class="searchrow">
     <div class="search">
-      <input id="search" placeholder="Search for a player to see their card…" autocomplete="off">
+      <input id="search" placeholder="Search by name or overall rank (e.g. 12) to see a player card…" autocomplete="off">
       <div id="sresults" hidden></div>
     </div>
     <button id="sugPref" class="primary" title="Best next pick for your team: counts who you have drafted, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or no preference).">Suggest a player</button>
@@ -772,10 +772,11 @@ $("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHO
 let matches = [], act = -1;
 function showMatches() {
   const t = norm($("search").value), box = $("sresults");
-  matches = t ? players.filter(p => norm(p.name).includes(t)).sort((a, b) => (norm(a.name).startsWith(t) ? 0 : 1) - (norm(b.name).startsWith(t) ? 0 : 1) || a.name.localeCompare(b.name)).slice(0, 8) : [];
+  const rk = /^#?\s*\d+$/.test($("search").value.trim()) ? +$("search").value.replace(/\D/g, "") : null;   // a number (or #12) searches by overall rank
+  matches = rk !== null ? players.filter(p => oRank(p) === rk).slice(0, 8) : t ? players.filter(p => norm(p.name).includes(t)).sort((a, b) => (norm(a.name).startsWith(t) ? 0 : 1) - (norm(b.name).startsWith(t) ? 0 : 1) || a.name.localeCompare(b.name)).slice(0, 8) : [];
   act = matches.length ? 0 : -1;
   box.hidden = !matches.length;
-  box.innerHTML = matches.map((p, i) => `<div data-i="${p.idx}" class="${i === act ? "act" : ""}">${esc(p.name)}<small>${esc(p.primary || "")}</small></div>`).join("");
+  box.innerHTML = matches.map((p, i) => `<div data-i="${p.idx}" class="${i === act ? "act" : ""}">${typeof oRank(p) === "number" ? `<span class="raw">#${oRank(p)}</span> ` : ""}${esc(p.name)}<small>${esc(p.primary || "")}</small></div>`).join("");
 }
 function pick(i) { $("sresults").hidden = true; selectPlayer(i); }
 $("search").addEventListener("input", () => { if (!$("search").value.trim()) { selected = null; renderCard(); } showMatches(); });
