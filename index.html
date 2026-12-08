@@ -106,6 +106,7 @@
   .badge { font-size:.52rem; font-weight:700; padding:1px 5px; border-radius:20px; margin-left:.3rem; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; vertical-align:middle; }
   .badge.b1 { background:var(--success); color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
   .badge.b3 { background:#b0bec5; color:#37474f; }
+  .badge.dv { margin-left:0; background:#78909c; color:#fff; } .badge.dv.d0 { background:var(--accent); } .badge.dv.d1 { background:var(--brand); } .badge.dv.d2 { background:#2f5f8f; } .badge.dv.d3 { background:#4f84b3; } .badge.dv.d4 { background:#6f9fc4; } .badge.dv.d5 { background:#8aa0ad; } .badge.dv.d6 { background:#a5b0b8; }
   .badge.bl { background:var(--error); color:#fff; } .badge.bu { background:#78909c; color:#fff; }
   .legend { font-size:.8rem; color:var(--mute); }
 
@@ -168,6 +169,7 @@
     <fieldset class="group">
       <legend>Display</legend>
       <label title="Uncheck to hide players under the cut-off rating from the lists (e.g. once you have drafted all you want from below the line). Only applies when a cut-off is set; search and My draft picks are unaffected."><input id="showBelow" type="checkbox" checked> Show players below the line</label>
+      <label title="Show each scaled score as a division tag (Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1) followed by the score. Uses a 7-point scale, so it is rescaled if you normalize to something else."><input id="divTags" type="checkbox"> Show scores as divisions</label>
       <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
@@ -410,6 +412,15 @@ function prefLevel(p, pos) { const k = posKey(pos); return !k ? 0 : posKey(p.pri
 const PREF_NAME = { 1: "Primary", 2: "Secondary", 3: "No pref" };
 const prefBadge = pl => pl ? `<span class="badge b${pl}"${pl === 3 ? ` title="Listed No Preference: willing to play any position, so counted as preferred for every list"` : ""}>${PREF_NAME[pl]}</span>` : "";
 
+// Division tags: a scaled score on the 7-point scale maps to a division; the tag ends with the score itself.
+const DIVISIONS = [[6, "Elite"], [5, "Advanced"], [4, "Power"], [3, "Skilled"], [2, "Competitive"], [1, "Intermediate"], [-Infinity, "Social"]];
+function scoreTag(s) {
+  const txt = s.toFixed(2);
+  if (!$("divTags").checked) return txt;
+  const v = calc && calc.on && calc.target > 0 ? s * 7 / calc.target : s;   // other scales are mapped onto 7 points
+  const i = DIVISIONS.findIndex(([min]) => v >= min - 1e-9);
+  return `<span class="badge dv d${i}" title="${DIVISIONS[i][1]} division (scaled score ${txt})">${DIVISIONS[i][1]} ${txt}</span>`;
+}
 // Ranking order: scaled score, then raw score (scaling/capping can create ties), then name as a last resort.
 const EPS = 1e-9;
 const rankCmp = (a, b) => Math.abs(b.s - a.s) > EPS ? b.s - a.s : Math.abs(b.raw - a.raw) > EPS ? b.raw - a.raw : a.name.localeCompare(b.name);
@@ -455,7 +466,7 @@ function renderResults() {
     const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
-      <td class="num score">${r.s.toFixed(2)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
+      <td class="num score">${scoreTag(r.s)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("");
 renderCard();
@@ -541,7 +552,7 @@ function renderRoster() {
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       <td class="num">${p.height ? esc(p.height) : "–"}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
-      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${x.s.toFixed(2)}</span></td>`).join("")}
+      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${scoreTag(x.s)}</span></td>`).join("")}
       <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
   }).join("");
   box.innerHTML = `<section class="card"><h2>My draft picks <span class="tag">(${picks.length})</span></h2>
@@ -648,7 +659,7 @@ function renderSuggest() {
   }
   const top = S.rows[0], alts = S.rows.slice(1, 7);
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
-  const altRows = alts.map(r => `<tr><td class="rank">${S.rows.indexOf(r) + 1}</td><td><a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${r.s.toFixed(2)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>`).join("");
+  const altRows = alts.map(r => `<tr><td class="rank">${S.rows.indexOf(r) + 1}</td><td><a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>`).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S).map(t => `<li>${t}</li>`).join("")}</ul></div>
@@ -680,7 +691,7 @@ function renderCard() {
     const rank = 1 + calc.view.filter((q, i) => rankCmp({ name: q.name, s: score(q, w), raw: score(players[i], w) }, me) < 0).length;
     const raw = score(p, w), pl = prefLevel(p, pos);
     return `<tr><td>${esc(pos)}${prefBadge(pl)}</td>
-      <td class="num">${raw.toFixed(2)}</td><td class="num">${mine.toFixed(2)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
+      <td class="num">${raw.toFixed(2)}</td><td class="num">${scoreTag(mine)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
   box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
@@ -728,10 +739,13 @@ $("resetMatrix").addEventListener("click", () => {
 const NOPREF_KEY = "vb-accept-nopref-v1";
 try { if (localStorage.getItem(NOPREF_KEY) === "0") $("acceptNoPref").checked = false; } catch (e) {}
 $("acceptNoPref").addEventListener("change", () => { try { localStorage.setItem(NOPREF_KEY, $("acceptNoPref").checked ? "1" : "0"); } catch (e) {} });
+const DIV_KEY = "vb-div-tags-v1";
+try { if (localStorage.getItem(DIV_KEY) === "1") $("divTags").checked = true; } catch (e) {}
+$("divTags").addEventListener("change", () => { try { localStorage.setItem(DIV_KEY, $("divTags").checked ? "1" : "0"); } catch (e) {} });
 const SHOWBELOW_KEY = "vb-show-below-v1";
 try { if (localStorage.getItem(SHOWBELOW_KEY) === "0") $("showBelow").checked = false; } catch (e) {}
 $("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHOWBELOW_KEY, $("showBelow").checked ? "1" : "0"); } catch (e) {} });
-["topN","minPref","acceptNoPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","minPref","divTags","acceptNoPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
