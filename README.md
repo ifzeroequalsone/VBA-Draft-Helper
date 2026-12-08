@@ -44,3 +44,6 @@ Headers are matched forgivingly: Name / Full Name, Rating, Teams / Team Name, Me
 
 ## Division tags
 Tick **Show scores as divisions** (bottom of the Scoring card) to show each scaled score as a tag with the division and the score at the end, e.g. "Power 4.11": Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1. It applies to the position lists, My draft picks, the player card and the suggestion table. The bands assume the 7-point scale; if you normalize to a different scale the score is mapped onto 7 points first.
+
+## Overall card
+A sixth list, **Overall**, ranks available players by the sheet's overall `Rating` with no position weighting (shown as-is, never scaled; no preference tags). It follows the same Show top N, below-the-line outline/hide toggle and drafting rules as the position lists, and opening a player from it doesn't set a Role.
