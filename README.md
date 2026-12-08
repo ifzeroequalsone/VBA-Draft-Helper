@@ -55,3 +55,6 @@ The number at the left of every list row (the five position cards, the Overall c
 
 ## Disclaimer
 This is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by VBA, and its rankings, scores, tags and suggestions are not the opinions or views of VBA.
+
+## Snake draft
+This draft is a **snake draft**: the pick order reverses every round, so the number of picks between your turns changes. Update "Picks before my next turn" in the Suggestions settings before each pick (small when you are near the turn, large at the ends); the suggestions and "wait costs" figures use whatever is entered there.

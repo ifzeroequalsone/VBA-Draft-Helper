@@ -178,7 +178,7 @@
     <fieldset class="group">
       <legend>Suggestions</legend>
       <label title="How many players under the cut-off rating you are willing to draft. Once you have used them all, suggestions skip everyone below the line. Needs a cut-off rating to be set.">Below-the-line picks allowed <input id="belowAllowed" type="number" min="0" max="30" value="2"></label>
-      <label title="How many picks other teams make before it is your turn again. Suggestions assume they take the highest-rated players, and show what that would cost you at each position.">Picks before my next turn <input id="gapPicks" type="number" min="0" max="60" value="6"></label>
+      <label title="How many picks other teams make before it is your turn again. This is a snake draft, so the gap changes every round (it is small around the turn, large at the ends): update it before each pick. Suggestions assume they take the highest-rated players, and show what that would cost you at each position.">Picks before my next turn (snake draft) <input id="gapPicks" type="number" min="0" max="60" value="6"></label>
       <details class="needs-wrap"><summary title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</summary><div id="needs" class="needs"></div></details>
     </fieldset>
   </div>
