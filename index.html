@@ -423,6 +423,12 @@ function scoreTag(s) {
 }
 // Ranking order: scaled score, then raw score (scaling/capping can create ties), then name as a last resort.
 const EPS = 1e-9;
+// Overall rank (by the sheet's Rating) shown in every list: that is the order players are drafted in.
+let _oR = null, _oP = null;
+function oRank(p) {
+  if (_oP !== players) { _oP = players; const s = players.filter(q => q.overall !== null).sort((a, b) => b.overall - a.overall || a.name.localeCompare(b.name)); _oR = new Map(s.map((q, i) => [q, i + 1])); }
+  return _oR.get(p) ?? "–";
+}
 const rankCmp = (a, b) => Math.abs(b.s - a.s) > EPS ? b.s - a.s : Math.abs(b.raw - a.raw) > EPS ? b.raw - a.raw : a.name.localeCompare(b.name);
 function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
@@ -463,7 +469,7 @@ function renderResults() {
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${r.rank}</td>
+    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${oRank(players[r.p.idx])}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${scoreTag(r.s)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
@@ -481,7 +487,7 @@ function overallCard(view, n, showSk, useCut, cut) {
   const hideBelow = useCut && !$("showBelow").checked;
   const rows = ordered.filter(r => isAvailable(r.p) && r.p.overall !== null && !(hideBelow && r.p.overall < cut)).slice(0, n);
   const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Rating</th></tr>`;
-  const body = rows.map(r => { const below = useCut && r.p.overall < cut; return `<tr class="${below ? "below" : ""}"><td class="rank">${r.rank}</td>
+  const body = rows.map(r => { const below = useCut && r.p.overall < cut; return `<tr class="${below ? "below" : ""}"><td class="rank">${oRank(players[r.p.idx])}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${below ? `<span class="badge bl">Below the line</span>` : ""}${$("showPrimary").checked && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.v.skills[s])}</td>`).join("") : ""}
       <td class="num score">${fmt(r.p.overall)}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
@@ -673,7 +679,7 @@ function renderSuggest() {
   }
   const top = S.rows[0], alts = S.rows.slice(1, 7);
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
-  const altRows = alts.map(r => `<tr><td class="rank">${S.rows.indexOf(r) + 1}</td><td><a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>`).join("");
+  const altRows = alts.map(r => `<tr><td class="rank">${oRank(players[r.c.idx])}</td><td><a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>`).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S).map(t => `<li>${t}</li>`).join("")}</ul></div>
