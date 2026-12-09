@@ -82,6 +82,7 @@
   #results { display:grid; grid-template-columns:repeat(auto-fill,minmax(430px,1fr)); gap:1.1rem; margin-top:1rem; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-card); padding:1rem 1.25rem .4rem; overflow:hidden; margin-bottom:1.1rem; }
   #results .card { margin-bottom:0; }
+  #results .card.allcard { display:flex; flex-direction:column; } .allcard .scroller { flex:1 1 0; height:0; min-height:640px; overflow:auto; overscroll-behavior:contain; margin:0 -1.25rem; } #results .allcard .scroller table { margin:0; width:100%; } .allcard thead th { position:sticky; top:0; z-index:1; background:var(--brand); } #teamview .pc-head h2 { color:#fff; }
   .card h2 { margin:0 0 .15rem; font-size:1.15rem; font-weight:800; color:var(--brand); }
   .card .formula { color:var(--mute); font-size:.78rem; margin-bottom:.7rem; }
   .card table { margin:0 -1.25rem; width:calc(100% + 2.5rem); }
@@ -483,6 +484,7 @@ function renderResults() {
   if (useCut && players.every(p => p.overall === null)) setStatus("A cut-off is set, but the sheet has no overall \"Rating\" column to compare against.", "warn");
   const cappedTxt = SKILLS.filter(s => capped[s]).map(s => `${s} ${capped[s]}`).join(", ");
   $("normNote").textContent = on ? "(capped above the reference: " + (cappedTxt || "none") + ")" : "";
+  const kept = el.querySelector(".scroller")?.scrollTop || 0;   // stay where you were in the Overall card
   el.innerHTML = Object.keys(matrix).map(pos => {
     const w = matrix[pos];
     // Ranks always count everyone, so drafted / on-a-team players keep their place in the rankings.
@@ -506,6 +508,8 @@ function renderResults() {
       <td class="num score">${scoreTag(r.s)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
   }).join("") + overallCard(view, n, showSk, useCut, cut);
+  const box = el.querySelector(".scroller");
+  if (box) { box.scrollTop = kept; fillOverall(box); }
 renderCard();
 renderRoster();
 renderSuggest();
@@ -513,17 +517,29 @@ renderTeams();
 }
 
 // Sixth card: the sheet's overall Rating on its own, no position weighting (so no scaling and no preference tags).
+// The Overall card scrolls without paging: rows are added as you near the bottom of it.
+let overallShown = 0, overallRows = [], overallRow = null;
+function fillOverall(box) {
+  while (overallShown < overallRows.length && box.scrollHeight - box.scrollTop - box.clientHeight < 300) {
+    const next = overallRows.slice(overallShown, overallShown + 20);
+    box.querySelector("tbody").insertAdjacentHTML("beforeend", next.map(overallRow).join(""));
+    overallShown += next.length;
+  }
+}
 function overallCard(view, n, showSk, useCut, cut) {
   if (players.every(p => p.overall === null)) return "";
   const ordered = players.map(p => ({ p, v: view[p.idx] })).sort((a, b) => (b.p.overall ?? -Infinity) - (a.p.overall ?? -Infinity) || a.p.name.localeCompare(b.p.name)).map((r, i) => ({ ...r, rank: i + 1 }));
   const hideBelow = useCut && !$("showBelow").checked;
-  const rows = ordered.filter(r => isAvailable(r.p) && r.p.overall !== null && !(hideBelow && r.p.overall < cut)).slice(0, n);
+  const rows = ordered.filter(r => isAvailable(r.p) && r.p.overall !== null && !(hideBelow && r.p.overall < cut));
   const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Rating</th></tr>`;
-  const body = rows.map(r => { const below = useCut && r.p.overall < cut; return `<tr class="${below ? "below" : ""}"><td class="rank">${oRank(players[r.p.idx])}</td>
+  overallRows = rows;
+  overallRow = r => { const below = useCut && r.p.overall < cut; return `<tr class="${below ? "below" : ""}"><td class="rank">${oRank(players[r.p.idx])}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${below ? `<span class="badge bl">Below the line</span>` : ""}${$("showPrimary").checked && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.v.skills[s])}</td>`).join("") : ""}
-      <td class="num score">${fmt(r.p.overall)}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
-  return `<section class="card"><h2>Overall</h2><div class="formula">Rating from the sheet, no position weighting</div><table>${head}${body}</table></section>`;
+      <td class="num score">${fmt(r.p.overall)}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; };
+  overallShown = Math.min(rows.length, Math.max(n, overallShown));
+  const body = rows.slice(0, overallShown).map(overallRow).join("");
+  return `<section class="card allcard"><h2>Overall</h2><div class="formula">Rating from the sheet, no position weighting &middot; scroll for more</div><div class="scroller"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></section>`;
 }
 
 function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
@@ -1064,6 +1080,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".search")) $("s
 $("playerCard").addEventListener("click", e => { if (e.target.id === "closeCard" || e.target.classList.contains("backdrop")) selectPlayer(null); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected !== null) selectPlayer(null); });
 $("results").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) { const h = a.closest("section.card").querySelector("h2").textContent; selectPlayer(+a.dataset.i, h in matrix ? h : null); }; });
+$("results").addEventListener("scroll", e => { if (e.target.classList.contains("scroller")) fillOverall(e.target); }, true);
 $("roster").addEventListener("click", e => { const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 $("roster").addEventListener("change", e => {  const s = e.target.closest("select.role"); if (!s) return;  if (s.value) roles.set(s.dataset.key, s.value); else { roles.delete(s.dataset.key); draftSource.delete(s.dataset.key); }  try { localStorage.setItem("vb-roles-v1", JSON.stringify([...roles])); } catch (e) {}  saveDrafted(); renderResults();});
 $("playerCard").addEventListener("click", e => {

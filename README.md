@@ -72,3 +72,6 @@ Click any row under "Next best" to see the same reasoning the top suggestion get
 
 ## Export and import
 **Export draft** (top of the page) saves a .json file with the players, divisions and teams, picks, roles and settings. **Import draft** (or dropping that file on the upload box) restores it, on this or another computer. Only the columns the app uses are saved, so phone numbers and other personal columns are left out; names and ratings are included, so share the file accordingly.
+
+## Overall card
+The Overall card lists every available player by the sheet's rating. Scroll inside it to load more.
