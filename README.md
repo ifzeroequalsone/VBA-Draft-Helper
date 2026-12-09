@@ -56,5 +56,19 @@ The number at the left of every list row (the five position cards, the Overall c
 ## Disclaimer
 This is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by VBA, and its rankings, scores, tags and suggestions are not the opinions or views of VBA.
 
-## Snake draft
-This draft is a **snake draft**: the pick order reverses every round, so the number of picks between your turns changes. Enter **Teams** and **My draft slot** (1 = first pick) in the Suggestions settings and the app works out "Picks before my next turn" itself, from how many players have been marked drafted so far (anyone, including your own picks). It shows which pick number you are on, how far away it is, and how many picks follow before your next turn after that. The manual gap box is locked while this is on; set Teams or the slot to 0 to type the gap yourself.
+## Divisions, teams and the snake draft
+- **Team view** (above the search box) lists every division and its teams. It is built from the sheet, and you can **add, rename and delete** divisions and teams there. A sheet with no teams starts with one division of 6 teams. Edits are remembered in this browser for that sheet.
+- **Drag** a team card onto another to change the draft order, or onto another division to move it.
+- **Click your team** to join it: you become its top-rated player (if it has one). The number of teams and your draft slot come from your division, so there is nothing to type in.
+- The draft is a **snake draft**: the order reverses every round. The line above the suggestions shows the pick number, who is on the clock and who is next, and each drafted player is recorded to the team on the clock.
+- **Drafting for another team**: click it in Team view. The next player you mark drafted goes to them, then it moves to the next team. **Swap direction** reverses the way it is moving.
+- **Suggestions use the other teams**: each upcoming pick is played out team by team. A team takes the highest-rated player left, leaning (15%) towards a position its roster still needs. Those expected picks are treated as gone before your turn.
+- **Drafting settings** are the cut-off rating, the below-the-line allowance and roster needs. The cut-off starts at the 30th-highest rating among undrafted players, rounded to the nearest tenth (set when a sheet is loaded or the draft is reset).
+- **Positions you set** in a roster's Role drop-down are remembered when you switch teams.
+- **Sub rule**: a sub must be rated in the same tenth of a point as the player, or lower (a 3.48 can be covered by anyone up to 3.49). Suggestions estimate who will be left once your division fills its rosters, list the likely subs in the reasons, and mark a pick down slightly (up to 10%) if fewer than three could cover them.
+- **Reset draft** clears all drafted players.
+## Next-best explanations
+Click any row under "Next best" to see the same reasoning the top suggestion gets, with its own draft button on your turn. Clicking the name still opens the player card.
+
+## Export and import
+**Export draft** (top of the page) saves a .json file with the players, divisions and teams, picks, roles and settings. **Import draft** (or dropping that file on the upload box) restores it, on this or another computer. Only the columns the app uses are saved, so phone numbers and other personal columns are left out; names and ratings are included, so share the file accordingly.
