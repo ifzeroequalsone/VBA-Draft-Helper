@@ -66,7 +66,7 @@
   /* Search */
   .search { margin:1rem 0; position:relative; max-width:440px; }
   .searchrow { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:1rem 0; } .searchrow .search { margin:0; flex:1 1 280px; }
-  .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; } .needs-wrap summary { cursor:pointer; font-size:.85rem; font-weight:600; color:var(--brand); }
+  .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; } .needs-head { font-size:.85rem; font-weight:600; color:var(--brand); }
   #suggest .pc-head h2 { color:#fff; }
   #suggest .sugtop ul, #suggest tr.altwhy ul { list-style:none; margin-left:0; } #suggest li.good, #suggest li.warn, #suggest li.bad, #suggest li.info { border-left:7px solid var(--k); background:var(--kb); padding:3px 10px; border-radius:4px; margin:4px 0; }
   .why-key .good, #suggest li.good { --k:#15803d; --kb:#d3f2dc; } .why-key .warn, #suggest li.warn { --k:#e08a00; --kb:#ffe9b3; } .why-key .bad, #suggest li.bad { --k:#c8102e; --kb:#fbd0d6; } .why-key .info, #suggest li.info { --k:#a9b4bf; --kb:transparent; }
@@ -100,7 +100,9 @@
   tr.alt { cursor:pointer; } .why { background:none; border:0; padding:0 2px; font:inherit; color:inherit; cursor:pointer; } tr.altwhy ul { margin:4px 0 8px; }
   button.tool { background:none; border:0; padding:0 3px; font-size:.75rem; opacity:.55; cursor:pointer; color:inherit; } button.tool:hover { opacity:1; }
   button.addTeam { font-size:.72rem; font-weight:400; padding:1px 8px; margin-left:6px; }
+  .divcut { float:right; display:inline-flex; gap:.9rem; font-size:.72rem; font-weight:600; } .divcut label { display:inline-flex; align-items:center; gap:.3rem; margin:0; } .divcut input { width:4rem; margin:0; padding:1px 5px; font-size:.75rem; }
   .team .role-set { font-size:.72rem; font-weight:700; }
+  .team div.below { box-shadow:inset 4px 0 0 #c8102e; padding-left:8px; background:rgba(200,16,46,.09); } .team div.below .pname, .team div.below span { color:#c8102e; }
   .savebar { display:flex; gap:8px; margin-top:8px; } .savebar button { font:inherit; font-size:.8rem; padding:4px 12px; border-radius:6px; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; }
   .order li.out { opacity:.45; }
   .disclaimer { max-width:900px; margin:1.5rem auto 2rem; padding:0 1rem; text-align:center; font-size:.72rem; color:var(--mute); }
@@ -201,10 +203,8 @@
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
     </fieldset>
     <fieldset class="group">
-      <legend>Drafting</legend>
-      <label title="Starts at the 30th-highest rating among undrafted players; change it or clear it to turn it off. Players whose overall Rating is under this are tagged &quot;Below the line&quot;.">Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
-      <label title="How many players under the cut-off rating you are willing to draft. Once you have used them all, suggestions skip everyone below the line. Needs a cut-off rating to be set.">Below-the-line picks allowed <input id="belowAllowed" type="number" min="0" max="30" value="2"></label>
-      <details class="needs-wrap"><summary title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</summary><div id="needs" class="needs"></div></details>
+      <legend>Team composition</legend>
+      <div class="needs-wrap"><div id="needs" class="needs" title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth."></div></div>
     </fieldset>
   </div>
   <div id="teamview"></div>
@@ -467,7 +467,7 @@ function renderResults() {
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
   const el = $("results"), minPref = Math.max(0, parseInt($("minPref").value, 10) || 0);
   if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); renderSuggest(); return; }
-  const cut = parseFloat($("cutoff").value), useCut = !isNaN(cut);
+  const cut = cutOf(divNamed(activeDivision())), useCut = !isNaN(cut);
   const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
   // Per-skill reference rating (highest, or a percentile so a few outliers don't squash everyone else) becomes the target.
   const q = parseFloat($("normRef").value) || 1, cap = $("normCap").checked;
@@ -586,16 +586,24 @@ function saveMatrix() { try { localStorage.setItem(LS_KEY, JSON.stringify(matrix
 
 // Default cut-off: the 30th-highest overall rating among players still undrafted (the lowest of them if fewer than 30).
 // Set when a sheet is loaded or the draft is reset, so the line does not slide down as picks are made.
+// Each division can set its own; one that has not uses this default.
+let defaultCut = "";
+const divNamed = name => league.find(g => g.name === name) || {};
+const cutOf = g => parseFloat(g.cut ?? defaultCut);
+const belowOf = g => g.below ?? sugCfg.below;
+const belowLimit = () => belowOf(divNamed(activeDivision()));
 function setDefaultCutoff() {
   const r = players.filter(p => isAvailable(p) && p.overall !== null).map(p => p.overall).sort((a, b) => b - a);
-  $("cutoff").value = r.length ? Math.round(r[Math.min(30, r.length) - 1] * 10) / 10 : "";   // to the nearest tenth
+  defaultCut = r.length ? Math.round(r[Math.min(30, r.length) - 1] * 10) / 10 : "";   // to the nearest tenth
 }
 
 /* ---------- Draft status ---------- */
 const DRAFT_KEY = "vb-drafted-v1";
 // key -> "me" (I drafted them) or "other" (someone else did). Map order = pick order. Older saves were plain arrays of keys.
 let drafted = new Map();
-try { const s = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (s) drafted = new Map(Array.isArray(s) ? s.map(k => [k, "other"]) : s); } catch (e) {}
+// Takes saved [key, value] pairs or plain keys; also unwraps pairs that an earlier version nested inside each other on reload.
+const draftedFrom = s => new Map((Array.isArray(s) ? s : []).map(e => { let v = "other"; while (Array.isArray(e)) { if (!Array.isArray(e[0])) v = e[1]; e = e[0]; } return [e, v]; }));
+try { drafted = draftedFrom(JSON.parse(localStorage.getItem(DRAFT_KEY))); } catch (e) {}
 // Which position list I clicked the player from when drafting them (none if it was the search bar / roster).
 const SRC_KEY = "vb-draft-source-v1";
 let draftSource = new Map(); try { draftSource = new Map(JSON.parse(localStorage.getItem(SRC_KEY)) || []); } catch (e) {}
@@ -779,7 +787,9 @@ let suggestMode = null;   // null (closed), "pref" (respect listed positions) or
 //   and x0.9 for a below-the-line pick that is not forced by the number of spots left.
 function suggest(mode) {
   const poss = Object.keys(matrix), anyPos = mode === "any";
-  const useCut = calc.useCut, cut = calc.cut, acceptNP = $("acceptNoPref").checked;
+  // Once nobody above the line is left, the line stops mattering.
+  const cut = calc.cut, lineGone = calc.useCut && !players.some(p => isAvailable(p) && p.overall !== null && p.overall >= cut);
+  const useCut = calc.useCut && !lineGone, acceptNP = $("acceptNoPref").checked;
   const below = p => useCut && p.overall !== null && p.overall < cut;
   const sc = {}; for (const pos of poss) sc[pos] = calc.view.map(v => score(v, matrix[pos]));
   const topScale = Math.max(1e-9, ...poss.flatMap(pos => sc[pos]));
@@ -827,7 +837,7 @@ function suggest(mode) {
   const team = viewTeam(), mine = teamMembers(team);
   const { filled, open: openAt } = rosterOf(mine);
   const spotsLeft = poss.reduce((n, pos) => n + Math.max(0, needs[pos] - filled[pos]), 0);
-  const usedBelow = mine.filter(p => drafted.has(p.key) && below(p)).length, belowLeft = useCut ? Math.max(0, sugCfg.below - usedBelow) : Infinity;
+  const usedBelow = mine.filter(p => drafted.has(p.key) && below(p)).length, belowLeft = useCut ? Math.max(0, belowLimit() - usedBelow) : Infinity;
   let pool = players.filter(isAvailable);
   const mayPick = p => !(below(p) && belowLeft <= 0);
   const okAt = (p, pos) => { if (anyPos) return true; const l = prefLevel(p, pos); return !!l && (l !== 3 || acceptNP); };
@@ -843,8 +853,9 @@ function suggest(mode) {
     for (let j = from; j < from + count && pool.length; j++) {
       const team = teamAt(j, order), r = rosterFor(team), open = rosterOf(r).open;
       const wants = p => poss.some(pos => open[pos] && listsPos(p, pos));
+      const spent = r.filter(p => below(p) && (drafted.has(p.key) || out.some(x => x.p === p))).length;
       let p = null, best = -1;
-      for (const q of byOverall) { if (out.some(x => x.p === q) || !pool.includes(q)) continue; const v = ov(q) * (wants(q) ? 1 : 0.85); if (v > best) { best = v; p = q; } if (ov(q) < best) break; }
+      for (const q of byOverall) { if (out.some(x => x.p === q) || !pool.includes(q) || (below(q) && spent >= belowLimit())) continue; const v = ov(q) * (wants(q) ? 1 : 0.85); if (v > best) { best = v; p = q; } if (ov(q) < best) break; }
       if (!p) break;
       out.push({ team, p, needed: wants(p) }); r.push(p);
     }
@@ -854,7 +865,7 @@ function suggest(mode) {
   const gap = effGap();
   // Teams picking between my two turns that still have a spot open at each position.
   const rivals = info ? [...new Set(Array.from({ length: gap }, (_, i) => teamAt(info.from + i, order)))] : [];
-  const stillNeed = {}; if (info) { const now = new Map(); poss.forEach(pos => { stillNeed[pos] = rivals.filter(n => { if (!now.has(n)) now.set(n, rosterOf(teamMembers(n))); return now.get(n).open[pos]; }).length; }); }
+  const stillNeed = {}; if (info) { const now = new Map(); poss.forEach(pos => { stillNeed[pos] = rivals.filter(n => { if (!now.has(n)) now.set(n, rosterOf(teamMembers(n))); return now.get(n).filled[pos] < needs[pos]; }).length; }); }
   // Sub rule: a sub must be rated in the same tenth as the player, or lower (3.48 allows up to 3.49). Subs are whoever is
   // left after the division fills its rosters, assuming the highest ratings are taken first.
   const tenth = p => Math.floor(p.overall * 10 + 1e-6);
@@ -863,6 +874,17 @@ function suggest(mode) {
   const free = players.filter(p => isAvailable(p) && p.overall !== null).sort((a, b) => b.overall - a.overall).slice(toDraft);
   const freeAt = {}; poss.forEach(pos => { freeAt[pos] = free.filter(q => anyPos || listsPos(q, pos)); });
   const subsFor = (c, pos) => c.overall === null ? null : freeAt[pos].filter(q => q !== c && tenth(q) <= tenth(c));
+  // Scarcity: above-the-line players who can play each position against the open spots across the division.
+  const supply = {}, demand = {};
+  const rosterNow = order.map(n => { const members = teamMembers(n); return rosterOf(members); });
+  poss.forEach(pos => {
+    supply[pos] = pool.filter(q => !below(q) && (anyPos || listsPos(q, pos))).length;
+    demand[pos] = rosterNow.reduce((n, r) => n + Math.max(0, needs[pos] - r.filled[pos]), 0);   // empty spots only, not ones a shift could free
+  });
+  // 0 when there are at least two players per open spot, 1 when there is one or fewer
+  const shortage = pos => demand[pos] ? Math.min(1, Math.max(0, 2 - supply[pos] / demand[pos])) : 0;
+  // how many of this team's remaining spots have to come from above the line
+  const aboveNeeded = belowLeft === Infinity ? 0 : Math.max(0, spotsLeft - belowLeft);
   const rows = [];
   for (const c of pool) {
     if (!mayPick(c)) continue;
@@ -883,7 +905,9 @@ function suggest(mode) {
         shift = openAt[pos] || [], flex = poss.filter(q => q !== pos && openAt[q] && listsPos(c, q)), regret = gap ? Math.max(0, s - wait) : 0;   // no picks in between: nothing is lost by waiting
       const ovN = c.overall === null || !maxOv ? s : c.overall / maxOv * topScale;
       let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.93, 3: 0.88 }[pl] ?? 1)) * (0.8 * s + 0.2 * ovN + 0.75 * regret);
-      if (below(c) && belowLeft !== Infinity && spotsLeft > belowLeft) u *= 0.9;
+      if (below(c) && aboveNeeded > 0) u *= belowLeft === 1 ? 0.88 : 0.93;   // costs more when it is the last one
+      // scarce positions rise, more so the more of the team's spots must come from above the line
+      if (!below(c) && open > 0 && !full) u *= 1 + (0.1 + 0.1 * (spotsLeft ? aboveNeeded / spotsLeft : 0)) * shortage(pos);
       if (flex.length) u *= 1.05;   // could cover another open spot too
       const subs = subsFor(c, pos);
       if (subs) u *= 0.9 + 0.1 * Math.min(subs.length, 3) / 3;   // a small mark-down when fewer than three could cover them
@@ -892,7 +916,7 @@ function suggest(mode) {
     if (best) rows.push(best);
   }
   rows.sort((a, b) => b.u - a.u || a.c.name.localeCompare(b.c.name));
-  return { rows, poss, needs, filled, spotsLeft, usedBelow, belowLeft, anyPos, below, mine: mine.length, after, gap, rivals: rivals.length, stillNeed, team };
+  return { rows, poss, needs, filled, spotsLeft, usedBelow, belowLeft, anyPos, below, mine: mine.length, after, gap, rivals: rivals.length, stillNeed, team, supply, demand, aboveNeeded, useCut, lineGone };
 }
 
 function suggestReasons(r, S) {
@@ -901,14 +925,17 @@ function suggestReasons(r, S) {
   const add = (kind, text) => L.push(`<li class="${kind}">${text}</li>`);
   const orank = c.overall === null ? 0 : 1 + players.filter(q => q.overall !== null && q.overall > c.overall).length;
   add(r.open > 0 && !r.full ? "good" : "warn", r.open > 0 && !r.full
-    ? (r.shift.length ? `Fills a need at ${esc(r.pos)}: ${r.shift.map(([p, to]) => `${esc(p.name)} can shift to ${esc(to)}`).join(", ")}.` : `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`)
+    ? (r.shift.length ? `Fills a need at ${esc(r.pos)}: <b>${r.shift.map(([p, to]) => `${esc(p.name)} can shift to ${esc(to)}`).join(", ")}</b>.` : `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`)
     : `Depth pick: ${r.full ? "your roster needs are all filled" : `your ${esc(r.pos)} spots are already filled`}, so this is a bench-level value.`);
   if (r.flex.length) add("good", `Can flex: also lists ${r.flex.map(esc).join(" and ")}, ${r.flex.length === 1 ? "which has" : "which have"} room too.`);
-  add(r.rank <= 3 ? "good" : "info", `Scaled ${esc(r.pos)} score <b>${r.s.toFixed(2)}</b>, #${r.rank} of the ${r.cands} available candidates for that position${S.anyPos ? " (anyone counts)" : ""}.`);
+  add(r.rank <= 3 ? "good" : "info", `Scaled ${esc(r.pos)} score <b>${r.s.toFixed(2)}</b>, #${r.rank} of the ${r.cands} available players ${S.anyPos ? "(anyone counts, whatever position they list)" : `who list ${esc(r.pos)}${$("acceptNoPref").checked ? " or are happy to play anywhere" : ""}`}.`);
   add(S.gap !== 0 && r.regret >= 0.25 ? "warn" : "info", S.gap === 0 ? "You pick again straight after this one (snake turn), so there is no rush between these two." : r.regret >= 0.25
     ? `Waiting would cost you: after about ${S.gapUsed} other picks the best ${esc(r.pos)} you would likely still get scores ${r.wait.toFixed(2)}, ${r.regret.toFixed(2)} lower.`
     : `Little urgency: someone about as good at ${esc(r.pos)} should still be there on your next turn.`);
   if (S.rivals) add(S.stillNeed[r.pos] ? "warn" : "info", `${S.stillNeed[r.pos]} of the ${S.rivals} team${S.rivals === 1 ? "" : "s"} picking before your following turn still ha${S.stillNeed[r.pos] === 1 ? "s" : "ve"} an open ${esc(r.pos)} spot.`);
+  const sup = S.supply[r.pos], dem = S.demand[r.pos];
+  if (dem) add(sup < dem * 1.5 ? "warn" : "info", `Scarcity: ${sup} ${S.useCut ? "above-the-line " : ""}player${sup === 1 ? "" : "s"} left who can play ${esc(r.pos)}, for ${dem} open spot${dem === 1 ? "" : "s"} across the division.`);
+  if (S.useCut && S.spotsLeft > 0) add(S.aboveNeeded && !S.belowLeft ? "warn" : "info", `Your roster: ${S.spotsLeft} spot${S.spotsLeft === 1 ? "" : "s"} left. ${S.belowLeft ? `Up to ${Math.min(S.belowLeft, S.spotsLeft)} can be below the line, so at least ${S.aboveNeeded} must be above it.` : "All must come from above the line."}`);
   const next = S.rivals ? S.after.filter(x => x.p !== c).slice(0, Math.min(S.gap, 6)) : [];
   if (next.length) add("info", `If you take them, expected next: ${next.map(x => `${esc(x.p.name)} <span class="raw">(${esc(x.team)})</span>`).join(", ")}${S.gap > 6 ? ` and ${S.gap - 6} more` : ""}.`);
   if (S.anyPos) add(r.pl ? "info" : "bad", r.pl ? `Also lists ${esc(r.pos)} (${PREF_NAME[r.pl].toLowerCase()}).` : `Does not list ${esc(r.pos)} (listed: ${esc([c.primary, c.secondary].filter(Boolean).join(" / ") || "none")}), so this ignores their preference.`);
@@ -929,7 +956,7 @@ function renderSuggest() {
   if (!calc || !players.length) { box.innerHTML = `<section class="card"><div class="tag">Load a spreadsheet first.</div></section>`; return; }
   const S = suggest(suggestMode); S.gapUsed = effGap();
   const title = S.anyPos ? "Suggested pick (ignoring position preferences)" : "Suggested pick (respecting position preferences)";
-  const status = `<div class="tag" style="margin:.4rem 0">${S.team ? `<b>${esc(S.team)}</b> r` : "R"}oster so far: ${S.poss.map(pos => `${esc(pos)} ${S.filled[pos]}/${S.needs[pos]}`).join(" · ")} (${S.mine} on the roster, ${S.spotsLeft} spot${S.spotsLeft === 1 ? "" : "s"} still open). ${calc.useCut ? `Below-the-line picks: ${S.usedBelow} of ${sugCfg.below} used${S.belowLeft <= 0 ? " — none left, so everyone below the line is skipped" : ""}.` : "No cut-off rating is set, so there is no below-the-line limit."}</div>`;
+  const status = `<div class="tag" style="margin:.4rem 0">${S.team ? `<b>${esc(S.team)}</b> r` : "R"}oster so far: ${S.poss.map(pos => `${esc(pos)} ${S.filled[pos]}/${S.needs[pos]}`).join(" · ")} (${S.mine} on the roster, ${S.spotsLeft} spot${S.spotsLeft === 1 ? "" : "s"} still open). ${S.lineGone ? "Everyone above the line is drafted, so the below-the-line limit no longer applies." : calc.useCut ? `Below-the-line picks: ${S.usedBelow} of ${belowLimit()} used${S.belowLeft <= 0 ? " — none left, so everyone below the line is skipped" : ""}.` : "No cut-off rating is set, so there is no below-the-line limit."}</div>`;
   const head = `<div class="pc-head"><h2>${title}</h2><button id="sugClose">Close</button></div>`;
   if (!S.rows.length) {
     const onlyBelow = S.belowLeft <= 0 && players.some(p => isAvailable(p) && S.below(p));
@@ -957,11 +984,11 @@ function renderTeams() {
   const src = sheetTeamsIgnored && onSheet ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
   const current = viewTeam();
   const members = n => src === "sheet" ? players.filter(p => p.sheetTeam === n) : teamMembers(n);
-  const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
+  const row = (p, under) => `<div${under ? ` class="below" title="Below the line (rated ${fmt(p.overall)})"` : ""}><a class="pname" data-i="${p.idx}">${esc(p.name)}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
   const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
-  const card = (n, i) => { const m = members(n); return `<div class="team${n === current ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: see its roster and suggestions, and draft for it">${esc(n)}</button> <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; };
+  const card = (n, i, cut) => { const m = members(n); return `<div class="team${n === current ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: see its roster and suggestions, and draft for it">${esc(n)}</button> <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(p => row(p, p.overall !== null && p.overall < cut)).join("") || `<span class="raw">No players yet</span>`}</div>`; };
   const open = openDivs || new Set([activeDivision()]);
-  const body = divisions().map(g => `<details class="divgroup" data-div="${esc(g.name)}"${open.has(g.name) ? " open" : ""}><summary>${esc(g.name)} <span class="raw">${g.teams.length} team${g.teams.length === 1 ? "" : "s"}</span> ${tool("renameDiv", "&#9998;", "Rename division")}${tool("delDiv", "&times;", "Delete division")} <button class="addTeam" data-act="addTeam">+ Add team</button></summary><div class="teamgrid">${g.teams.map(card).join("")}</div></details>`).join("");
+  const body = divisions().map(g => `<details class="divgroup" data-div="${esc(g.name)}"${open.has(g.name) ? " open" : ""}><summary>${esc(g.name)} <span class="raw">${g.teams.length} team${g.teams.length === 1 ? "" : "s"}</span> ${tool("renameDiv", "&#9998;", "Rename division")}${tool("delDiv", "&times;", "Delete division")} <button class="addTeam" data-act="addTeam">+ Add team</button> <span class="divcut"><label title="Players in this division whose overall Rating is under this are below the line. Starts at the 30th-highest undrafted rating; clear it to turn it off.">Cut-off<input data-set="cut" type="number" step="0.05" min="0" placeholder="off" value="${esc(String(g.cut ?? defaultCut))}"></label><label title="How many below-the-line players each team in this division may draft.">Below-line picks<input data-set="below" type="number" min="0" max="30" value="${belowOf(g)}"></label></span></summary><div class="teamgrid">${g.teams.map((n, i) => card(n, i, cutOf(g))).join("")}</div></details>`).join("");
   const pick = sheetTeamsIgnored && onSheet ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
   box.innerHTML = `<section class="card"><div class="pc-head"><h2>Teams</h2><button data-act="addDiv">+ Add division</button></div>${pick}${body}</section>`;
 }/* ---------- Player card ---------- */
@@ -1014,13 +1041,13 @@ function findPlayer(text) {
   return i < 0 ? null : i;
 }
 /* ---------- Export / import ---------- */
-const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "acceptNoPref", "showBelow", "showSkills", "showPrimary", "highlight"], FIELDS = ["normTo", "normRef", "topN", "minPref", "cutoff", "belowAllowed"];
+const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "acceptNoPref", "showBelow", "showSkills", "showPrimary", "highlight"], FIELDS = ["normTo", "normRef", "topN", "minPref"];
 // Only what the app uses is written out: other columns of the sheet (phone numbers and so on) are never included.
 function draftSnapshot() {
   return { kind: FILE_KIND, version: 1, saved: new Date().toISOString(),
     players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary })),
     teamsIgnored: sheetTeamsIgnored, league, renames, leagueSig, matrix, matrixSource,
-    drafted: [...drafted], draftSource: [...draftSource], roles: [...roles], pickTeam: [...pickTeam], sugCfg,
+    defaultCut, drafted: [...drafted], draftSource: [...draftSource], roles: [...roles], pickTeam: [...pickTeam], sugCfg,
     checks: Object.fromEntries(CHECKS.map(id => [id, $(id).checked])), fields: Object.fromEntries(FIELDS.map(id => [id, $(id).value])) };
 }
 function exportDraft() {
@@ -1041,11 +1068,12 @@ async function importDraft(file) {
       skills: Object.fromEntries(SKILLS.map(k => [k, number(p.skills?.[k])])) }));
     sheetTeamsIgnored = !!s.teamsIgnored; league = s.league || []; renames = s.renames || {}; leagueSig = s.leagueSig || "";
     matrix = s.matrix || matrix; matrixSource = s.matrixSource || "imported file";
-    drafted = new Map(s.drafted || []); draftSource = new Map(s.draftSource || []); roles = new Map(s.roles || []); pickTeam = new Map(s.pickTeam || []);
+    drafted = draftedFrom(s.drafted); draftSource = new Map(s.draftSource || []); roles = new Map(s.roles || []); pickTeam = new Map(s.pickTeam || []);
     Object.assign(sugCfg, { below: 2, needs: {}, division: "" }, s.sugCfg || {});
     selected = null; draftFor = null; openDivs = null; teamSource = null; suggestMode = null; openAlts.clear(); $("search").value = "";
     CHECKS.forEach(id => { if (s.checks && id in s.checks) { $(id).checked = !!s.checks[id]; $(id).dispatchEvent(new Event("change")); } });
     FIELDS.forEach(id => { if (s.fields && id in s.fields) $(id).value = s.fields[id]; });
+    defaultCut = s.defaultCut ?? s.fields?.cutoff ?? "";
     saveLeague(); saveDrafted(); saveSug(); saveMatrix();
     try { localStorage.setItem("vb-roles-v1", JSON.stringify([...roles])); } catch (e) {}
     setStatus(`Imported ${players.length} players and ${picksMade()} picks from ${file.name}.`, "");
@@ -1084,7 +1112,7 @@ $("divTags").addEventListener("change", () => { try { localStorage.setItem(DIV_K
 const SHOWBELOW_KEY = "vb-show-below-v1";
 try { if (localStorage.getItem(SHOWBELOW_KEY) === "0") $("showBelow").checked = false; } catch (e) {}
 $("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHOWBELOW_KEY, $("showBelow").checked ? "1" : "0"); } catch (e) {} });
-["topN","minPref","divTags","acceptNoPref","showBelow","showSkills","showPrimary","highlight","cutoff","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","minPref","divTags","acceptNoPref","showBelow","showSkills","showPrimary","highlight","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
@@ -1125,6 +1153,7 @@ $("playerCard").addEventListener("click", e => {
 $("teamview").addEventListener("toggle", e => { if (!e.target.matches("details.divgroup")) return; openDivs = new Set([...$("teamview").querySelectorAll("details.divgroup[open]")].map(d => d.dataset.div)); }, true);
 $("clock").addEventListener("click", e => { if (e.target.id === "swapDir") swapDirection(); });
 $("teamview").addEventListener("click", e => {
+  if (e.target.closest(".divcut")) { if (!e.target.matches("input")) e.preventDefault(); return; }   // not a fold/unfold click
   const act = e.target.closest("[data-act]");
   if (act) { e.preventDefault(); edit(act.dataset.act, act.closest("details.divgroup")?.dataset.div, act.closest(".team")?.dataset.team); return; }
   const d = e.target.closest(".draftFor");
@@ -1154,13 +1183,17 @@ $("teamview").addEventListener("drop", e => {
   saveLeague();
   if (forTeam()) jumpTo(draftFor);
   renderResults();
-});$("teamview").addEventListener("change", e => { if (e.target.id === "teamSrc") { teamSource = e.target.value; renderTeams(); } });
+});$("teamview").addEventListener("change", e => {
+  if (e.target.id === "teamSrc") { teamSource = e.target.value; renderTeams(); }
+  const set = e.target.dataset.set; if (!set) return;
+  const g = divNamed(e.target.closest("details.divgroup").dataset.div);
+  g[set] = set === "cut" ? e.target.value : Math.max(0, parseInt(e.target.value, 10) || 0);
+  saveLeague(); renderResults();
+});
 $("resetDraft").addEventListener("click", () => {
   if (!confirm("Clear all drafted players and start the draft over?")) return;
   drafted.clear(); draftSource.clear(); pickTeam.clear(); draftFor = null; saveDrafted(); setDefaultCutoff(); renderResults();
 });
-$("belowAllowed").value = sugCfg.below;
-$("belowAllowed").addEventListener("input", () => { sugCfg.below = Math.max(0, parseInt($("belowAllowed").value, 10) || 0); saveSug(); renderResults(); });
 $("needs").addEventListener("input", e => { const t = e.target; if (!t.dataset.need) return; sugCfg.needs[t.dataset.need] = Math.max(0, parseInt(t.value, 10) || 0); saveSug(); renderResults(); });
 const openSuggest = mode => { suggestMode = mode; renderSuggest(); $("suggest").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
 $("sugPref").addEventListener("click", () => openSuggest("pref"));
@@ -1172,6 +1205,9 @@ $("suggest").addEventListener("click", e => {
   if (row) { const key = players[+row.dataset.i].key; openAlts.has(key) ? openAlts.delete(key) : openAlts.add(key); renderSuggest(); return; }
   const b = e.target.closest(".sugDraft"); if (!b) return;
   const p = players[+b.dataset.i]; if (!p || p.team) return;
+  // Make the moves the suggestion talked about, so the roster shows them.
+  const r = suggest(suggestMode).rows.find(x => x.c === p && x.pos === b.dataset.pos);
+  if (r && r.open > 0 && !r.full) r.shift.forEach(([mover, to]) => draftSource.set(mover.key, to));
   markDrafted(p, true, b.dataset.pos);
 });
 matrixSource = matrixSourceInit;
