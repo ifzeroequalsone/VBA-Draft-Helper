@@ -58,3 +58,13 @@ This is an independent, unofficial tool. It is not affiliated with, endorsed by,
 
 ## Snake draft
 This draft is a **snake draft**: the pick order reverses every round, so the number of picks between your turns changes. Enter **Teams** and **My draft slot** (1 = first pick) in the Suggestions settings and the app works out "Picks before my next turn" itself, from how many players have been marked drafted so far (anyone, including your own picks). It shows which pick number you are on, how far away it is, and how many picks follow before your next turn after that. The manual gap box is locked while this is on; set Teams or the slot to 0 to type the gap yourself.
+
+## Teams, "I am" and draft order
+- **I am** (Suggestions settings, or "This is me" on a player card): pick your own name. You go on your roster (with your team, if the sheet's teams are in use); everyone else is unchanged.
+- **Draft order**: Teams defaults to 6 and is never filled in from the sheet. When the sheet has team names, set the first-round order with the arrows: that many teams from the top of the list are in the draft (yours is always included), and your slot is where your team sits. Without team names, enter Teams and My draft slot.
+- **Divisions** draft separately: only the teams in your division (from your team, or the Division box) are in the draft order. The player pool is not split by division.
+- With the order set, the app shows the current pick, round and team on the clock, and records each drafted player to that team. Players should be marked in the order they are picked.
+- **Suggestions off-turn**: when your pick is several away, the highest-rated players who would go first are assumed gone.
+- **Team view** shows every team. For a sheet where everyone already has a team, switch between the sheet's rosters and this draft.
+- **Draft for a team**: click a team's name in Team view. Suggestions then use that team's roster, and the next player you mark drafted goes to them. After that one pick it returns to the clock.
+- **Reset draft** clears all drafted players.
