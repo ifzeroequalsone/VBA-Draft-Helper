@@ -95,6 +95,8 @@
   tr.alt { cursor:pointer; } .why { background:none; border:0; padding:0 2px; font:inherit; color:inherit; cursor:pointer; } tr.altwhy ul { margin:4px 0 8px; }
   button.tool { background:none; border:0; padding:0 3px; font-size:.75rem; opacity:.55; cursor:pointer; color:inherit; } button.tool:hover { opacity:1; }
   button.addTeam { font-size:.72rem; font-weight:400; padding:1px 8px; margin-left:6px; }
+  .team .role-set { font-size:.72rem; font-weight:700; }
+  .savebar { display:flex; gap:8px; margin-top:8px; } .savebar button { font:inherit; font-size:.8rem; padding:4px 12px; border-radius:6px; border:1px solid rgba(255,255,255,.7); background:transparent; color:#fff; }
   .order li.out { opacity:.45; }
   .disclaimer { max-width:900px; margin:1.5rem auto 2rem; padding:0 1rem; text-align:center; font-size:.72rem; color:var(--mute); }
   .rank { width:34px; color:var(--mute); font-size:.78rem; font-weight:700; }
@@ -144,6 +146,11 @@
   <div class="topbar-inner">
     <h1>Volleyball Position Rankings</h1>
     <p class="sub">Upload your ratings spreadsheet to see the top players for each position, scored with the weighting matrix. Everything runs in your browser; nothing is uploaded.</p>
+    <div class="savebar">
+      <button id="exportBtn" title="Save the players, teams, picks and settings to a file you can load again later.">Export draft</button>
+      <button id="importBtn" title="Load a file made with Export draft.">Import draft</button>
+      <input id="importFile" type="file" accept=".json" hidden>
+    </div>
   </div>
 </header>
 <main>
@@ -517,6 +524,7 @@ function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; 
 
 /* ---------- Loading files ---------- */
 async function handleFile(file) {
+  if (/\.json$/i.test(file.name)) return importDraft(file);
   try {
     let playerRows, matrixRows = null, note = "";
     const lower = file.name.toLowerCase();
@@ -827,6 +835,14 @@ function suggest(mode) {
   // Teams picking between my two turns that still have a spot open at each position.
   const rivals = info ? [...new Set(Array.from({ length: gap }, (_, i) => teamAt(info.from + i, order)))] : [];
   const stillNeed = {}; if (info) { const now = new Map(); poss.forEach(pos => { stillNeed[pos] = rivals.filter(n => { if (!now.has(n)) now.set(n, rosterOf(teamMembers(n))); return now.get(n)[pos] < needs[pos]; }).length; }); }
+  // Sub rule: a sub must be rated in the same tenth as the player, or lower (3.48 allows up to 3.49). Subs are whoever is
+  // left after my division fills its rosters, assuming the highest ratings are taken first.
+  const tenth = p => Math.floor(p.overall * 10 + 1e-6);
+  const rosterSize = poss.reduce((n, pos) => n + needs[pos], 0);
+  const toDraft = Math.max(0, order.reduce((n, team) => n + Math.max(0, rosterSize - teamMembers(team).length), 0));
+  const free = players.filter(p => isAvailable(p) && p.overall !== null).sort((a, b) => b.overall - a.overall).slice(toDraft);
+  const freeAt = {}; poss.forEach(pos => { freeAt[pos] = free.filter(q => anyPos || listsPos(q, pos)); });
+  const subsFor = (c, pos) => c.overall === null ? null : freeAt[pos].filter(q => q !== c && tenth(q) <= tenth(c));
   const rows = [];
   for (const c of pool) {
     if (!mayPick(c)) continue;
@@ -847,7 +863,9 @@ function suggest(mode) {
       const ovN = c.overall === null || !maxOv ? s : c.overall / maxOv * topScale;
       let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.93, 3: 0.88 }[pl] ?? 1)) * (0.8 * s + 0.2 * ovN + 0.75 * regret);
       if (below(c) && belowLeft !== Infinity && spotsLeft > belowLeft) u *= 0.9;
-      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u };
+      const subs = subsFor(c, pos);
+      if (subs) u *= 0.9 + 0.1 * Math.min(subs.length, 3) / 3;   // a small mark-down when fewer than three could cover them
+      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u, subs };
     }
     if (best) rows.push(best);
   }
@@ -871,6 +889,8 @@ function suggestReasons(r, S) {
   if (S.anyPos) L.push(r.pl ? `Also lists ${esc(r.pos)} (${PREF_NAME[r.pl].toLowerCase()}).` : `Does not list ${esc(r.pos)} (listed: ${esc([c.primary, c.secondary].filter(Boolean).join(" / ") || "none")}), so this ignores their preference.`);
   else L.push(`Lists ${esc(r.pos)} as ${PREF_NAME[r.pl].toLowerCase()}${r.pl === 3 ? " (happy to play anywhere)" : ""}.`);
   if (S.below(c)) L.push(`Below the line: uses one of your below-the-line picks (${S.belowLeft - 1} left after this).`);
+  if (r.subs) { const cap = ((Math.floor(c.overall * 10 + 1e-6) * 10 + 9) / 100).toFixed(2), top = r.subs.slice(0, 3).map(q => `${esc(q.name)} <span class="raw">(${fmt(q.overall)})</span>`).join(", ");
+    L.push(r.subs.length ? `Subs: ${r.subs.length} player${r.subs.length === 1 ? "" : "s"} likely left after the draft could cover them${S.anyPos ? "" : ` at ${esc(r.pos)}`} (rated up to ${cap}), led by ${top}.` : `Subs: nobody likely to be left after the draft could cover them${S.anyPos ? "" : ` at ${esc(r.pos)}`} (a sub must be rated ${cap} or lower).`); }
   if (c.overall !== null) L.push(`Overall rating ${fmt(c.overall)} (#${orank} of ${players.length}).`);
   return L;
 }
@@ -911,7 +931,7 @@ function renderTeams() {
   const src = sheetTeamsIgnored && onSheet ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
   const mine = myTeamName();
   const members = n => players.filter(p => src === "sheet" ? p.sheetTeam === n : p.team === n || pickTeam.get(p.key) === n || (p.key === meKey && n === mine));
-  const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a><span class="raw">${esc(p.primary || "")}</span><span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
+  const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
   const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
   const card = (n, i) => { const m = members(n); return `<div class="team${n === mine ? " mine" : ""}${n === forTeam() ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: you become its top-rated player and draft for it">${esc(n)}</button>${n === mine ? " (you)" : ""} <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; };
   const open = openDivs || new Set([myDivision()]);
@@ -973,7 +993,50 @@ function findPlayer(text) {
   if (i < 0) { const m = players.map((p, j) => [p, j]).filter(([p]) => norm(p.name).includes(t)); if (m.length === 1) i = m[0][1]; }
   return i < 0 ? null : i;
 }
+/* ---------- Export / import ---------- */
+const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "acceptNoPref", "showBelow", "showSkills", "showPrimary", "highlight"], FIELDS = ["normTo", "normRef", "topN", "minPref", "cutoff", "belowAllowed"];
+// Only what the app uses is written out: other columns of the sheet (phone numbers and so on) are never included.
+function draftSnapshot() {
+  return { kind: FILE_KIND, version: 1, saved: new Date().toISOString(),
+    players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary })),
+    teamsIgnored: sheetTeamsIgnored, league, renames, leagueSig, matrix, matrixSource,
+    drafted: [...drafted], draftSource: [...draftSource], roles: [...roles], pickTeam: [...pickTeam], meKey, sugCfg,
+    checks: Object.fromEntries(CHECKS.map(id => [id, $(id).checked])), fields: Object.fromEntries(FIELDS.map(id => [id, $(id).value])) };
+}
+function exportDraft() {
+  if (!players.length) { setStatus("Load a spreadsheet before exporting.", "warn"); return; }
+  const a = document.createElement("a"), d = new Date(), two = n => String(n).padStart(2, "0");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(draftSnapshot())], { type: "application/json" }));
+  a.download = `draft-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setStatus(`Draft exported as ${a.download}.`, "");
+}
+async function importDraft(file) {
+  try {
+    const s = JSON.parse(await file.text());
+    if (s.kind !== FILE_KIND || !Array.isArray(s.players) || !s.players.length) throw new Error("That file is not a draft exported from this page.");
+    if (picksMade() && !confirm("Replace the draft on screen with the one in this file?")) return;
+    const text = v => String(v ?? ""), number = v => typeof v === "number" && isFinite(v) ? v : null;
+    players = s.players.map((p, idx) => ({ idx, name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
+      skills: Object.fromEntries(SKILLS.map(k => [k, number(p.skills?.[k])])) }));
+    sheetTeamsIgnored = !!s.teamsIgnored; league = s.league || []; renames = s.renames || {}; leagueSig = s.leagueSig || "";
+    matrix = s.matrix || matrix; matrixSource = s.matrixSource || "imported file";
+    drafted = new Map(s.drafted || []); draftSource = new Map(s.draftSource || []); roles = new Map(s.roles || []); pickTeam = new Map(s.pickTeam || []); meKey = s.meKey || null;
+    Object.assign(sugCfg, { below: 2, needs: {}, division: "", myTeam: "" }, s.sugCfg || {});
+    selected = null; draftFor = null; openDivs = null; teamSource = null; suggestMode = null; openAlts.clear(); $("search").value = "";
+    CHECKS.forEach(id => { if (s.checks && id in s.checks) { $(id).checked = !!s.checks[id]; $(id).dispatchEvent(new Event("change")); } });
+    FIELDS.forEach(id => { if (s.fields && id in s.fields) $(id).value = s.fields[id]; });
+    saveLeague(); saveDrafted(); saveSug(); saveMatrix();
+    try { meKey ? localStorage.setItem(ME_KEY, meKey) : localStorage.removeItem(ME_KEY); localStorage.setItem("vb-roles-v1", JSON.stringify([...roles])); } catch (e) {}
+    setStatus(`Imported ${players.length} players and ${picksMade()} picks from ${file.name}.`, "");
+    renderMatrix(); renderResults();
+  } catch (e) { setStatus(e.message || "Could not read that file.", "err"); }
+}
+
 /* ---------- Wiring ---------- */
+$("exportBtn").addEventListener("click", exportDraft);
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", () => { const f = $("importFile").files[0]; if (f) importDraft(f); $("importFile").value = ""; });
 const drop = $("drop"), fileInput = $("file");
 drop.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => fileInput.files[0] && handleFile(fileInput.files[0]));
