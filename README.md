@@ -65,6 +65,6 @@ This draft is a **snake draft**: the pick order reverses every round, so the num
 - **Divisions** draft separately: only the teams in your division (from your team, or the Division box) are in the draft order. The player pool is not split by division.
 - With the order set, the app shows the current pick, round and team on the clock, and records each drafted player to that team. Players should be marked in the order they are picked.
 - **Suggestions off-turn**: when your pick is several away, the highest-rated players who would go first are assumed gone.
-- **Team view** shows every team. For a sheet where everyone already has a team, switch between the sheet's rosters and this draft.
-- **Draft for a team**: click a team's name in Team view. Suggestions then use that team's roster, and the next player you mark drafted goes to them. After that one pick it returns to the clock.
+- **Team view** (above the search box) shows every team, with a drop-down for each division in the sheet. For a sheet where everyone already has a team, switch between the sheet's rosters and this draft.
+- **Draft for a team**: click a team's name in Team view. You become that team's highest-rated player ("I am" changes to them). Suggestions then use that team's roster, and the next player you mark drafted goes to them. After that one pick it returns to the clock.
 - **Reset draft** clears all drafted players.

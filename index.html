@@ -90,6 +90,7 @@
   .team h3 { margin:0 0 4px; font-size:.85rem; } .team div { display:flex; gap:6px; justify-content:space-between; } .team .pname { flex:1; }
   .order { list-style:decimal; margin:6px 0; padding-left:1.6rem; font-size:.8rem; columns:2 240px; } .order button { padding:0 6px; margin-left:4px; font-size:.7rem; }
   .team h3 .draftFor { font:inherit; background:none; border:0; padding:0; color:inherit; cursor:pointer; text-decoration:underline; }
+  .divgroup { margin-top:8px; } .divgroup summary { cursor:pointer; font-weight:700; font-size:.9rem; }
   .order li.out { opacity:.45; }
   .disclaimer { max-width:900px; margin:1.5rem auto 2rem; padding:0 1rem; text-align:center; font-size:.72rem; color:var(--mute); }
   .rank { width:34px; color:var(--mute); font-size:.78rem; font-weight:700; }
@@ -195,6 +196,7 @@
       <details class="needs-wrap"><summary title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</summary><div id="needs" class="needs"></div></details>
     </fieldset>
   </div>
+  <div id="teamview"></div>
   <div class="searchrow">
     <div class="search">
       <input id="search" placeholder="Search by name or overall rank (e.g. 12) to see a player card…" autocomplete="off">
@@ -202,12 +204,10 @@
     </div>
     <button id="sugPref" class="primary" title="Best next pick for your team: counts who you have drafted, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or no preference).">Suggest a player</button>
     <button id="sugAny" title="Same, but ignores which positions players list: it picks purely on how well they would fill your needs at any position.">Suggest (ignore preferences)</button>
-    <button id="teamsBtn" title="See every team and who is on it.">Team view</button>
     <button id="resetDraft" title="Clear every drafted player so a new draft can start.">Reset draft</button>
   </div>
   <div id="clock" class="clock"></div>
   <div id="suggest"></div>
-  <div id="teamview"></div>
   <div id="roster"></div>
   <div id="playerCard"></div>
 
@@ -577,7 +577,10 @@ const isMine = p => p.key === meKey || (p.team ? p.team === (mePlayer() || {}).t
 const picksMade = () => players.filter(p => drafted.has(p.key)).length;
 function setMe(p) {
   meKey = p ? p.key : null;
-  if (p) { drafted.delete(p.key); draftSource.delete(p.key); pickTeam.delete(p.key); }
+  if (p) {
+    drafted.delete(p.key); draftSource.delete(p.key); pickTeam.delete(p.key);
+    if (p.sheetTeam) pickTeam.forEach((team, key) => { if (drafted.has(key)) drafted.set(key, team === p.sheetTeam ? "me" : "other"); });
+  }
   try { p ? localStorage.setItem(ME_KEY, p.key) : localStorage.removeItem(ME_KEY); } catch (e) {}
   saveDrafted(); renderResults();
 }
@@ -804,20 +807,23 @@ function renderSuggest() {
 }
 
 /* ---------- Team view ---------- */
-let teamsOpen = false, teamSource = null;   // "sheet" or "draft"; null = pick a sensible one
+let teamSource = null;     // "sheet" or "draft"; null = pick a sensible one
+let openDivs = null;       // divisions expanded in the team view; null = just mine
 function renderTeams() {
   const box = $("teamview");
-  if (!teamsOpen) { box.innerHTML = ""; return; }
-  const sheet = sheetTeamNames().length > 0, order = draftOrder();
+  const sheetNames = sheetTeamNames(), order = draftOrder(), names = sheetNames.length ? sheetNames : order;
+  if (!players.length || !names.length) { box.innerHTML = ""; return; }
   const src = sheetTeamsIgnored ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
-  const names = src === "sheet" || !order.length ? sheetTeamNames() : order, mine = myTeamName();
+  const mine = myTeamName(), divs = divisionNames();
   const members = n => players.filter(p => src === "sheet" ? p.sheetTeam === n : p.team === n || pickTeam.get(p.key) === n || (p.key === meKey && n === mine));
   const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a><span class="raw">${esc(p.primary || "")}</span><span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "â€“"}</span></div>`;
-  const cards = names.map(n => { const m = members(n); return `<div class="team${n === mine ? " mine" : ""}"><h3>${order.includes(n) ? `<button class="draftFor" data-team="${esc(n)}" title="Draft for this team">${esc(n)}</button>` : esc(n)}${n === mine ? " (you)" : ""} <span class="raw">${esc((players.find(p => p.sheetTeam === n) || {}).division || "")}</span> <span class="raw">${m.length}</span></h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; }).join("");
-  const pick = sheet && sheetTeamsIgnored ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
-  box.innerHTML = `<section class="card"><div class="pc-head"><h2>Teams</h2><button id="teamsClose">Close</button></div>${pick}${names.length ? `<div class="teamgrid">${cards}</div>` : `<div class="tag">This sheet has no team names. Fill in Teams in the Suggestions settings to track a draft.</div>`}</section>`;
+  const card = n => { const m = members(n); return `<div class="team${n === mine ? " mine" : ""}"><h3><button class="draftFor" data-team="${esc(n)}" title="Jump on this team: you become its top-rated player and draft for it">${esc(n)}</button>${n === mine ? " (you)" : ""} <span class="raw">${m.length}</span></h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; };
+  const groups = divs.length ? divs.map(d => [d, names.filter(n => players.some(p => p.sheetTeam === n && p.division === d))]) : [["Teams", names]];
+  const open = openDivs || new Set([myDivision() || (divs.length ? "" : "Teams")]);
+  const body = groups.map(([d, list]) => `<details class="divgroup" data-div="${esc(d)}"${open.has(d) ? " open" : ""}><summary>${divs.length ? esc(d) : "All"} <span class="raw">${list.length} team${list.length === 1 ? "" : "s"}</span></summary><div class="teamgrid">${list.map(card).join("")}</div></details>`).join("");
+  const pick = sheetNames.length && sheetTeamsIgnored ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
+  box.innerHTML = `<section class="card"><h2>Teams</h2>${pick}${body}</section>`;
 }
-
 /* ---------- Player card ---------- */
 let selected = null;   // index into players
 let calc = null;       // latest scaling info from renderResults
@@ -944,11 +950,12 @@ $("order").addEventListener("click", e => {
   sugCfg.order = o.concat((sugCfg.order || []).filter(n => !o.includes(n))); saveSug(); renderResults();
 });
 $("division").addEventListener("change", () => { sugCfg.division = $("division").value; saveSug(); renderResults(); });
-$("teamsBtn").addEventListener("click", () => { teamsOpen = !teamsOpen; renderTeams(); });
+// Remember which divisions are expanded across re-renders ("toggle" does not bubble, hence capture).
+$("teamview").addEventListener("toggle", e => { if (!e.target.matches("details.divgroup")) return; openDivs = new Set([...$("teamview").querySelectorAll("details.divgroup[open]")].map(d => d.dataset.div)); }, true);
 $("clock").addEventListener("click", e => { if (e.target.id === "forDone") { draftFor = null; renderResults(); } });
 $("teamview").addEventListener("click", e => {
   const d = e.target.closest(".draftFor");
-  if (d) { draftFor = d.dataset.team; teamsOpen = false; suggestMode = suggestMode || "pref"; renderResults(); $("clock").scrollIntoView({ block: "start", behavior: "smooth" }); return; } if (e.target.id === "teamsClose") { teamsOpen = false; renderTeams(); return; } const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
+  if (d) { draftFor = d.dataset.team; const top = players.filter(p => p.sheetTeam === draftFor).sort((a, b) => (b.overall ?? -Infinity) - (a.overall ?? -Infinity))[0]; if (top) setMe(top); suggestMode = suggestMode || "pref"; renderResults(); $("clock").scrollIntoView({ block: "start", behavior: "smooth" }); return; } const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
 $("teamview").addEventListener("change", e => { if (e.target.id === "teamSrc") { teamSource = e.target.value; renderTeams(); } });
 $("resetDraft").addEventListener("click", () => {
   if (!confirm("Clear all drafted players and start the draft over?")) return;
