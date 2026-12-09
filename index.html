@@ -126,6 +126,8 @@
   .badge.b1 { background:var(--success); color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
   .badge.b3 { background:#b0bec5; color:#37474f; }
   .badge.dv { margin-left:0; background:#78909c; color:#fff; } .badge.dv.d0 { background:var(--accent); } .badge.dv.d1 { background:var(--brand); } .badge.dv.d2 { background:#2f5f8f; } .badge.dv.d3 { background:#4f84b3; } .badge.dv.d4 { background:#6f9fc4; } .badge.dv.d5 { background:#8aa0ad; } .badge.dv.d6 { background:#a5b0b8; }
+  #suggest .sugtop > div { flex:1 1 420px; min-width:0; }
+  .badge.warnb { background:#ffe9b3; color:#6b4200; }
   .badge.bl { background:var(--error); color:#fff; } .badge.bu { background:#78909c; color:#fff; }
   .legend { font-size:.8rem; color:var(--mute); }
 
@@ -889,12 +891,12 @@ function renderSuggest() {
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
   const draftBtn = r => `<button class="primary sugDraft" data-i="${r.c.idx}" data-pos="${esc(r.pos)}">Draft ${S.team ? `to ${esc(S.team)} ` : ""}as ${esc(r.pos)}</button>`;
   // Each next-best row opens to the same explanation the top pick gets.
-  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="6"><ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
+  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}${r.open > 0 && !r.full ? "" : `<span class="badge warnb" title="That position is already filled, so this is a bench-level pick">Depth</span>`}${r.regret >= 0.25 ? `<span class="badge warnb" title="Pass now and the best you would likely still get at this position scores this much lower">Wait costs ${r.regret.toFixed(2)}</span>` : ""}</td><td>${esc(r.pos)}${prefBadge(r.pl)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="5"><ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S)}</ul>${REASON_KEY}</div>
       ${draftBtn(top)}</div>
-    ${alts.length ? `<div class="tablewrap"><table><tr><th></th><th>Next best</th><th>Position</th><th class="num">Score</th><th class="num">Rating</th><th class="num">Height</th><th>Note</th></tr>${altRows}</table></div>` : ""}</section>`;
+    ${alts.length ? `<div class="tablewrap"><table><tr><th></th><th>Next best</th><th>Position</th><th class="num">Score</th><th class="num">Rating</th><th class="num">Height</th></tr>${altRows}</table></div>` : ""}</section>`;
 }
 
 /* ---------- Team view ---------- */
