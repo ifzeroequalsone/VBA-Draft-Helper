@@ -35,7 +35,7 @@ The **selected team** is the one you clicked in Team view (before that, the team
 ## Suggest a player
 Two buttons next to the search bar recommend the selected team's next pick, using who it has (and their Role), who is still available, your roster needs and your below-the-line allowance. **Suggest a player** only considers players for positions they list (primary, secondary, or no preference if that setting is on). **Suggest (ignore preferences)** considers every player at every position. Either shows the top pick with reasons, the next six, and a "Draft to <team> as ..." button; the suggestion refreshes as you draft.
 
-Settings (Drafting card): *Cut-off rating*, *Below-the-line picks allowed* (needs a cut-off; once used up, everyone below the line is skipped) and *Roster needs* per position (collapsed by default; Libero 1, Setter 1, Middle 2, Outside 2, Opposite 1).
+Settings: *Cut-off* and *Below-line picks* (right of each division header in Teams) (needs a cut-off; once used up, everyone below the line is skipped) and *Roster needs* per position (Team composition card; Libero 1, Setter 1, Middle 2, Outside 2, Opposite 1).
 
 How a candidate is valued at a position: 0.8 x scaled position score + 0.2 x overall rating (scaled to the same top) + 0.75 x "regret", the gap between them and the best you would likely still get at that position after the next picks (other teams are assumed to take the highest overall ratings). That is multiplied by 1 if the position still has an open need (0.3 if it is full, i.e. depth), by 1 / 0.93 / 0.88 for primary / secondary / no preference when preferences count, and by 0.9 for a below-the-line pick that the remaining spots do not force. Each result lists its reasons so you can overrule it.
 
@@ -63,7 +63,7 @@ This is an independent, unofficial tool. It is not affiliated with, endorsed by,
 - The draft is a **snake draft**: the order reverses every round. The line above the suggestions shows the pick number, who is on the clock and who is next, and each drafted player is recorded to the team on the clock.
 - **Drafting for another team**: click it in Team view. The next player you mark drafted goes to them, then it moves to the next team. **Swap direction** reverses the way it is moving.
 - **Suggestions use the other teams**: each upcoming pick is played out team by team. A team takes the highest-rated player left, leaning (15%) towards a position its roster still needs. Those expected picks are treated as gone before your turn.
-- **Drafting settings** are the cut-off rating, the below-the-line allowance and roster needs. The cut-off starts at the 30th-highest rating among undrafted players, rounded to the nearest tenth (set when a sheet is loaded or the draft is reset).
+- **Drafting settings** are the cut-off rating and below-the-line allowance (per division, in the Teams headers) and roster needs. The cut-off starts at the 30th-highest rating among undrafted players, rounded to the nearest tenth (set when a sheet is loaded or the draft is reset).
 - **Positions you set** in a roster's Role drop-down are remembered when you switch teams.
 - **Sub rule**: a sub must be rated in the same tenth of a point as the player, or lower (a 3.48 can be covered by anyone up to 3.49). Suggestions estimate who will be left once your division fills its rosters, list the likely subs in the reasons, and mark a pick down slightly (up to 10%) if fewer than three could cover them.
 - **Reset draft** clears all drafted players.
@@ -78,3 +78,13 @@ The Overall card lists every available player by the sheet's rating. Scroll insi
 
 ## Flexible players
 Roster spots are filled so that as many as possible are covered: a player who lists two positions (or no preference) can move to make room for someone else. A role you pick in the Role drop-down is fixed. Suggestions say who would need to shift, and give a pick a small boost (5%) if it could cover another open spot too.
+
+## Scarcity
+
+Suggestions compare the above-the-line players left at each position with the open spots across the division, and raise scarce positions (up to 10-20%). The rise is bigger the more of the selected team's remaining spots must come from above the line. A below-the-line pick is marked down more when it is the team's last one.
+
+## Cut-off by division
+
+The cut-off rating and the number of below-the-line picks are set at the right of each division's header in Teams. Players under their division's cut-off are marked in red on the team cards.
+
+Once every player above the line has been drafted, suggestions stop considering the line.
