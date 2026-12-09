@@ -179,7 +179,7 @@
 
   <div class="controls">
     <fieldset class="group">
-      <legend>Scoring</legend>
+      <legend>Ratings</legend>
       <label><input id="normOn" type="checkbox" checked> Normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale</label>
       <label>Reference for each skill
         <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select></label>
@@ -785,18 +785,47 @@ function suggest(mode) {
   const topScale = Math.max(1e-9, ...poss.flatMap(pos => sc[pos]));
   const needs = {}; poss.forEach(pos => { needs[pos] = needFor(pos); });
   const listsPos = (p, pos) => { const l = prefLevel(p, pos); return !!l && (l !== 3 || acceptNP); };
-  // Puts a player on a roster: the position set for them, else their best fit among the open ones they list.
-  const place = (filled, p) => {
-    let pos = roleOf(p.key);
-    if (!poss.includes(pos)) {
-      const open = poss.filter(q => filled[q] < needs[q]), pool0 = open.length ? open : poss, listed = pool0.filter(q => prefLevel(p, q));
-      pos = (listed.length ? listed : pool0).reduce((a, b) => sc[b][p.idx] > sc[a][p.idx] ? b : a);
-    }
-    filled[pos]++;
+  // Where a player can go, first choice first. A role picked in the drop-down is fixed; otherwise they can play any position
+  // they list (the one they were drafted from first), and someone who lists none of them can go anywhere.
+  const optionsFor = p => {
+    const set = roles.get(p.key), src = draftSource.get(p.key);
+    if (poss.includes(set)) return [set];
+    const best = (a, b) => sc[b][p.idx] - sc[a][p.idx];
+    const listed = poss.filter(q => listsPos(p, q)).sort((a, b) => prefLevel(p, a) - prefLevel(p, b) || best(a, b));
+    const opts = listed.length ? listed : poss.slice().sort(best);
+    return poss.includes(src) ? [src, ...opts.filter(q => q !== src)] : opts;
   };
-  const rosterOf = members => { const filled = {}; poss.forEach(pos => { filled[pos] = 0; }); members.forEach(p => place(filled, p)); return filled; };
+  // Covers as many spots as possible: players who list more than one position move over to make room for each other.
+  // "open" holds every position that can still take someone, with the moves (player, new position) that would free it.
+  const rosterOf = members => {
+    const at = {}; poss.forEach(q => { at[q] = []; });
+    const seat = (p, seen) => {
+      const opts = optionsFor(p);
+      for (const q of opts) if (at[q].length < needs[q]) { at[q].push(p); return true; }
+      for (const q of opts) {
+        if (seen.has(q)) continue; seen.add(q);
+        for (let i = 0; i < at[q].length; i++) if (seat(at[q][i], seen)) { at[q][i] = p; return true; }
+      }
+      return false;
+    };
+    const extra = members.filter(p => !seat(p, new Set()));
+    const open = {}; poss.forEach(q => { if (at[q].length < needs[q]) open[q] = []; });
+    for (let more = true; more;) {
+      more = false;
+      for (const q of poss) {
+        if (open[q]) continue;
+        for (const p of at[q]) {
+          const to = optionsFor(p).find(o => o !== q && open[o]);
+          if (to) { open[q] = [[p, to], ...open[to]]; more = true; break; }
+        }
+      }
+    }
+    extra.forEach(p => { at[optionsFor(p)[0]].push(p); });   // depth
+    const filled = {}; poss.forEach(q => { filled[q] = at[q].length; });
+    return { filled, open };
+  };
   const team = viewTeam(), mine = teamMembers(team);
-  const filled = rosterOf(mine);
+  const { filled, open: openAt } = rosterOf(mine);
   const spotsLeft = poss.reduce((n, pos) => n + Math.max(0, needs[pos] - filled[pos]), 0);
   const usedBelow = mine.filter(p => drafted.has(p.key) && below(p)).length, belowLeft = useCut ? Math.max(0, sugCfg.below - usedBelow) : Infinity;
   let pool = players.filter(isAvailable);
@@ -808,16 +837,16 @@ function suggest(mode) {
   // highest-rated player left, leaning (15%) towards one who lists a position that team still needs. Without a draft order
   // (gap typed by hand) they are simply assumed to take the highest ratings.
   const info = snakeInfo(), order = draftOrder(), rosters = new Map();
-  const rosterFor = n => { if (!rosters.has(n)) rosters.set(n, rosterOf(teamMembers(n))); return rosters.get(n); };
+  const rosterFor = n => { if (!rosters.has(n)) rosters.set(n, teamMembers(n)); return rosters.get(n); };
   const simulate = (from, count) => {
     const out = [];
     for (let j = from; j < from + count && pool.length; j++) {
-      const team = teamAt(j, order), r = rosterFor(team);
-      const wants = p => poss.some(pos => r[pos] < needs[pos] && listsPos(p, pos));
+      const team = teamAt(j, order), r = rosterFor(team), open = rosterOf(r).open;
+      const wants = p => poss.some(pos => open[pos] && listsPos(p, pos));
       let p = null, best = -1;
       for (const q of byOverall) { if (out.some(x => x.p === q) || !pool.includes(q)) continue; const v = ov(q) * (wants(q) ? 1 : 0.85); if (v > best) { best = v; p = q; } if (ov(q) < best) break; }
       if (!p) break;
-      out.push({ team, p, needed: wants(p) }); place(r, p);
+      out.push({ team, p, needed: wants(p) }); r.push(p);
     }
     return out;
   };
@@ -825,7 +854,7 @@ function suggest(mode) {
   const gap = effGap();
   // Teams picking between my two turns that still have a spot open at each position.
   const rivals = info ? [...new Set(Array.from({ length: gap }, (_, i) => teamAt(info.from + i, order)))] : [];
-  const stillNeed = {}; if (info) { const now = new Map(); poss.forEach(pos => { stillNeed[pos] = rivals.filter(n => { if (!now.has(n)) now.set(n, rosterOf(teamMembers(n))); return now.get(n)[pos] < needs[pos]; }).length; }); }
+  const stillNeed = {}; if (info) { const now = new Map(); poss.forEach(pos => { stillNeed[pos] = rivals.filter(n => { if (!now.has(n)) now.set(n, rosterOf(teamMembers(n))); return now.get(n).open[pos]; }).length; }); }
   // Sub rule: a sub must be rated in the same tenth as the player, or lower (3.48 allows up to 3.49). Subs are whoever is
   // left after the division fills its rosters, assuming the highest ratings are taken first.
   const tenth = p => Math.floor(p.overall * 10 + 1e-6);
@@ -850,13 +879,15 @@ function suggest(mode) {
         if (qs > s) rank++;
         if (!taken.has(q.idx) && qs > wait) wait = qs;
       }
-      const open = needs[pos] - filled[pos], full = spotsLeft <= 0, regret = gap ? Math.max(0, s - wait) : 0;   // no picks in between: nothing is lost by waiting
+      const open = openAt[pos] ? Math.max(1, needs[pos] - filled[pos]) : 0, full = spotsLeft <= 0,
+        shift = openAt[pos] || [], flex = poss.filter(q => q !== pos && openAt[q] && listsPos(c, q)), regret = gap ? Math.max(0, s - wait) : 0;   // no picks in between: nothing is lost by waiting
       const ovN = c.overall === null || !maxOv ? s : c.overall / maxOv * topScale;
       let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.93, 3: 0.88 }[pl] ?? 1)) * (0.8 * s + 0.2 * ovN + 0.75 * regret);
       if (below(c) && belowLeft !== Infinity && spotsLeft > belowLeft) u *= 0.9;
+      if (flex.length) u *= 1.05;   // could cover another open spot too
       const subs = subsFor(c, pos);
       if (subs) u *= 0.9 + 0.1 * Math.min(subs.length, 3) / 3;   // a small mark-down when fewer than three could cover them
-      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u, subs };
+      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u, subs, shift, flex };
     }
     if (best) rows.push(best);
   }
@@ -870,8 +901,9 @@ function suggestReasons(r, S) {
   const add = (kind, text) => L.push(`<li class="${kind}">${text}</li>`);
   const orank = c.overall === null ? 0 : 1 + players.filter(q => q.overall !== null && q.overall > c.overall).length;
   add(r.open > 0 && !r.full ? "good" : "warn", r.open > 0 && !r.full
-    ? `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`
+    ? (r.shift.length ? `Fills a need at ${esc(r.pos)}: ${r.shift.map(([p, to]) => `${esc(p.name)} can shift to ${esc(to)}`).join(", ")}.` : `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`)
     : `Depth pick: ${r.full ? "your roster needs are all filled" : `your ${esc(r.pos)} spots are already filled`}, so this is a bench-level value.`);
+  if (r.flex.length) add("good", `Can flex: also lists ${r.flex.map(esc).join(" and ")}, ${r.flex.length === 1 ? "which has" : "which have"} room too.`);
   add(r.rank <= 3 ? "good" : "info", `Scaled ${esc(r.pos)} score <b>${r.s.toFixed(2)}</b>, #${r.rank} of the ${r.cands} available candidates for that position${S.anyPos ? " (anyone counts)" : ""}.`);
   add(S.gap !== 0 && r.regret >= 0.25 ? "warn" : "info", S.gap === 0 ? "You pick again straight after this one (snake turn), so there is no rush between these two." : r.regret >= 0.25
     ? `Waiting would cost you: after about ${S.gapUsed} other picks the best ${esc(r.pos)} you would likely still get scores ${r.wait.toFixed(2)}, ${r.regret.toFixed(2)} lower.`

@@ -43,7 +43,7 @@ How a candidate is valued at a position: 0.8 x scaled position score + 0.2 x ove
 Headers are matched forgivingly: Name / Full Name, Rating, Teams / Team Name, Member IDs / User Id, Primary / Primary Preferred Position, Secondary / Secondary Preferred Position, Height, and skill columns such as Serving, Serve rating, Pass/Set. Lookup columns like `Captain (from Team Name)` are ignored. If every player has a team (a past season's roster), teams are ignored and the status line says so.
 
 ## Division tags
-Tick **Show scores as divisions** (bottom of the Scoring card) to show each scaled score as a tag with the division and the score at the end, e.g. "Power 4.11": Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1. It applies to the position lists, the team picks list, the player card and the suggestion table. The bands assume the 7-point scale; if you normalize to a different scale the score is mapped onto 7 points first.
+Tick **Show scores as divisions** (bottom of the Ratings card) to show each scaled score as a tag with the division and the score at the end, e.g. "Power 4.11": Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1. It applies to the position lists, the team picks list, the player card and the suggestion table. The bands assume the 7-point scale; if you normalize to a different scale the score is mapped onto 7 points first.
 
 ## Overall card
 A sixth list, **Overall**, ranks available players by the sheet's overall `Rating` with no position weighting (shown as-is, never scaled; no preference tags). It follows the same Show top N, below-the-line outline/hide toggle and drafting rules as the position lists, and opening a player from it doesn't set a Role.
@@ -75,3 +75,6 @@ Click any row under "Next best" to see the same reasoning the top suggestion get
 
 ## Overall card
 The Overall card lists every available player by the sheet's rating. Scroll inside it to load more.
+
+## Flexible players
+Roster spots are filled so that as many as possible are covered: a player who lists two positions (or no preference) can move to make room for someone else. A role you pick in the Role drop-down is fixed. Suggestions say who would need to shift, and give a pick a small boost (5%) if it could cover another open spot too.
