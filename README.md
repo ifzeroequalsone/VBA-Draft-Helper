@@ -56,19 +56,15 @@ The number at the left of every list row (the five position cards, the Overall c
 ## Disclaimer
 This is an independent, unofficial tool. It is not affiliated with, endorsed by, or sponsored by VBA, and its rankings, scores, tags and suggestions are not the opinions or views of VBA.
 
-## Snake draft
-This draft is a **snake draft**: the pick order reverses every round, so the number of picks between your turns changes. Enter **Teams** and **My draft slot** (1 = first pick) in the Suggestions settings and the app works out "Picks before my next turn" itself, from how many players have been marked drafted so far (anyone, including your own picks). It shows which pick number you are on, how far away it is, and how many picks follow before your next turn after that. The manual gap box is locked while this is on; set Teams or the slot to 0 to type the gap yourself.
-
-## Teams, "I am" and draft order
-- **Who you are**: click your team in Team view, or "This is me" on a player card. You go on your roster (with your team, if the sheet's teams are in use); everyone else is unchanged.
-- **Draft order**: Teams defaults to 6; opening a division in Team view (or jumping on one of its teams) sets it to that division's number of teams. When the sheet has team names, set the first-round order with the arrows: that many teams from the top of the list are in the draft (yours is always included), and your slot is where your team sits. Without team names, enter Teams and My draft slot.
-- **Divisions** draft separately: only the teams in your division (from your team, or the Division box) are in the draft order. The player pool is not split by division.
-- With the order set, the app shows the current pick, round and team on the clock, and records each drafted player to that team. Players should be marked in the order they are picked.
-- **Suggestions use the other teams**: with a draft order, each upcoming pick is played out team by team. A team takes the highest-rated player left, leaning (15%) towards a position its roster still needs (using the same roster needs as yours). Those expected picks are treated as gone before your turn, and drive the "waiting would cost you" figure. The reasons list who is likely to go next and how many teams still need that position.
+## Divisions, teams and the snake draft
+- **Team view** (above the search box) lists every division and its teams. It is built from the sheet, and you can **add, rename and delete** divisions and teams there. A sheet with no teams starts with one division of 6 teams. Edits are remembered in this browser for that sheet.
+- **Drag** a team card onto another to change the draft order, or onto another division to move it.
+- **Click your team** to join it: you become its top-rated player (if it has one). The number of teams and your draft slot come from your division, so there is nothing to type in.
+- The draft is a **snake draft**: the order reverses every round. The line above the suggestions shows the pick number, who is on the clock and who is next, and each drafted player is recorded to the team on the clock.
+- **Drafting for another team**: click it in Team view. The next player you mark drafted goes to them, then it moves to the next team. **Swap direction** reverses the way it is moving.
+- **Suggestions use the other teams**: each upcoming pick is played out team by team. A team takes the highest-rated player left, leaning (15%) towards a position its roster still needs. Those expected picks are treated as gone before your turn.
+- **Drafting settings** are the cut-off rating, the below-the-line allowance and roster needs. The cut-off starts at the 30th-highest rating among undrafted players, rounded to the nearest tenth (set when a sheet is loaded or the draft is reset).
 - **Positions you set** in a roster's Role drop-down are remembered when you switch teams.
-- **Team view** (above the search box) shows every team, with a drop-down for each division in the sheet. Drag a team card onto another to change the draft order. For a sheet where everyone already has a team, switch between the sheet's rosters and this draft.
-- **Draft for a team**: click a team's name in Team view. You become that team's highest-rated player. Suggestions then use that team's roster, and the next player you mark drafted goes to them. After each pick it moves to the next team in the snake order, until you press Back to the clock. The banner names the next team to pick, and **Swap direction** reverses the way the draft is moving from the team you are on.
 - **Reset draft** clears all drafted players.
-
 ## Next-best explanations
 Click any row under "Next best" to see the same reasoning the top suggestion gets, with its own draft button on your turn. Clicking the name still opens the player card.

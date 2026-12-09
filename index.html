@@ -93,6 +93,8 @@
   .divgroup { margin-top:8px; } .divgroup summary { cursor:pointer; font-weight:700; font-size:.9rem; }
   .team[draggable="true"] { cursor:grab; } .team.now { outline:2px dashed currentColor; outline-offset:2px; }
   tr.alt { cursor:pointer; } .why { background:none; border:0; padding:0 2px; font:inherit; color:inherit; cursor:pointer; } tr.altwhy ul { margin:4px 0 8px; }
+  button.tool { background:none; border:0; padding:0 3px; font-size:.75rem; opacity:.55; cursor:pointer; color:inherit; } button.tool:hover { opacity:1; }
+  button.addTeam { font-size:.72rem; font-weight:400; padding:1px 8px; margin-left:6px; }
   .order li.out { opacity:.45; }
   .disclaimer { max-width:900px; margin:1.5rem auto 2rem; padding:0 1rem; text-align:center; font-size:.72rem; color:var(--mute); }
   .rank { width:34px; color:var(--mute); font-size:.78rem; font-weight:700; }
@@ -176,7 +178,6 @@
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
       <label title="If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
       <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept no preference as a position</label>
-      <label title="Players whose overall Rating from the sheet is under this are tagged &quot;Below the line&quot;.">Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
     </fieldset>
     <fieldset class="group">
       <legend>Display</legend>
@@ -186,14 +187,9 @@
       <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
     </fieldset>
     <fieldset class="group">
-      <legend>Suggestions</legend>
+      <legend>Drafting</legend>
+      <label title="Starts at the 30th-highest rating among undrafted players; change it or clear it to turn it off. Players whose overall Rating is under this are tagged &quot;Below the line&quot;.">Cut-off rating <input id="cutoff" type="number" step="0.05" min="0" placeholder="off"></label>
       <label title="How many players under the cut-off rating you are willing to draft. Once you have used them all, suggestions skip everyone below the line. Needs a cut-off rating to be set.">Below-the-line picks allowed <input id="belowAllowed" type="number" min="0" max="30" value="2"></label>
-      <label title="How many picks other teams make before it is your turn again. This is a snake draft, so the gap changes every round (it is small around the turn, large at the ends): update it before each pick. Suggestions assume they take the highest-rated players, and show what that would cost you at each position.">Picks before my next turn (snake draft) <input id="gapPicks" type="number" min="0" max="60" value="6"></label>
-      <label title="Number of teams in the snake draft. With your draft slot filled in too, the picks between your turns are worked out automatically from how many players have been drafted. Leave at 0 to type the gap yourself.">Teams <input id="teams" type="number" min="0" max="40" value="0"></label>
-      <label title="Your slot in the first round (1 = picks first). The order reverses every round.">My draft slot <input id="slot" type="number" min="0" max="40" value="0"></label>
-      <span id="snakeNote" class="tag"></span>
-      <label id="divWrap" hidden title="Only the teams in your division draft with you. Set from your team once you have chosen who you are.">Division <select id="division"></select></label>
-      <details class="needs-wrap" id="orderWrap" hidden><summary title="The order teams pick in the first round. It reverses every round.">Draft order</summary><ol id="order" class="order"></ol></details>
       <details class="needs-wrap"><summary title="How many players you want at each position. They add up to your roster size. Once a position is full, more players there only count as depth.">Roster needs (players per position)</summary><div id="needs" class="needs"></div></details>
     </fieldset>
   </div>
@@ -549,12 +545,21 @@ function loadData(playerRows, matrixRows, label, note = "") {
   }
   if (teamsIgnored) { msg += " Every player had a team listed (a past season?), so teams are ignored and everyone counts as available (Team view still shows them)."; cls = "warn"; }
   if (missing.length) { msg +=` Missing skill columns: ${missing.join(", ")} (treated as 0).`; cls = "warn"; }
+  initLeague();
+  setDefaultCutoff();
   setStatus(msg, cls);
   renderMatrix(); renderResults();
 }
 function saveMatrix() { try { localStorage.setItem(LS_KEY, JSON.stringify(matrix)); } catch(e){} }
 
 
+
+// Default cut-off: the 30th-highest overall rating among players still undrafted (the lowest of them if fewer than 30).
+// Set when a sheet is loaded or the draft is reset, so the line does not slide down as picks are made.
+function setDefaultCutoff() {
+  const r = players.filter(p => isAvailable(p) && p.overall !== null).map(p => p.overall).sort((a, b) => b - a);
+  $("cutoff").value = r.length ? Math.round(r[Math.min(30, r.length) - 1] * 10) / 10 : "";   // to the nearest tenth
+}
 
 /* ---------- Draft status ---------- */
 const DRAFT_KEY = "vb-drafted-v1";
@@ -576,48 +581,91 @@ const ME_KEY = "vb-me-v1", PICKTEAM_KEY = "vb-pick-team-v1";
 let meKey = null, sheetTeamsIgnored = false, pickTeam = new Map();
 try { meKey = localStorage.getItem(ME_KEY) || null; pickTeam = new Map(JSON.parse(localStorage.getItem(PICKTEAM_KEY)) || []); } catch (e) {}
 const mePlayer = () => players.find(p => p.key === meKey) || null;
-const isMine = p => p.key === meKey || (p.team ? p.team === (mePlayer() || {}).team : drafted.get(p.key) === "me");
+const isMine = p => p.key === meKey || (p.team ? p.team === myTeamName() : drafted.get(p.key) === "me");
 // Picks made from the loaded sheet (claiming yourself or already being on a team is not a pick).
 const picksMade = () => players.filter(p => drafted.has(p.key)).length;
 function setMe(p) {
   meKey = p ? p.key : null;
   if (p) {
     drafted.delete(p.key); draftSource.delete(p.key); pickTeam.delete(p.key);
-    if (p.sheetTeam) pickTeam.forEach((team, key) => { if (drafted.has(key)) drafted.set(key, team === p.sheetTeam ? "me" : "other"); });
+    if (p.sheetTeam) { sugCfg.myTeam = p.sheetTeam; saveSug(); }
+  }
+  meKey = p ? p.key : null;
+  const mine = myTeamName();
+  if (mine) {
+    pickTeam.forEach((team, key) => { if (drafted.has(key)) drafted.set(key, team === mine ? "me" : "other"); });
   }
   try { p ? localStorage.setItem(ME_KEY, p.key) : localStorage.removeItem(ME_KEY); } catch (e) {}
   saveDrafted(); renderResults();
 }
-const sheetTeamNames = () => [...new Set(players.map(p => p.sheetTeam).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-// Divisions draft separately: mine (from my team) or, before I have said who I am, the one picked in the Division box.
-// Highest level first, in the same order as the score divisions; any other name goes after, alphabetically.
+// Divisions and their teams (array order = draft order). Built from the sheet, then edited in Team view; edits are remembered
+// per sheet. "renames" maps a sheet's team name to what it is now called ("" = deleted).
+const LEAGUE_KEY = "vb-league-v1";
+let league = [], renames = {}, leagueSig = "";
+function initLeague() {
+  const found = new Map();                       // sheet team -> division
+  players.forEach(p => { p.origTeam = p.sheetTeam; if (p.sheetTeam && !found.get(p.sheetTeam)) found.set(p.sheetTeam, p.division); });
+  leagueSig = JSON.stringify([...found].sort());
+  let saved = null; try { saved = (JSON.parse(localStorage.getItem(LEAGUE_KEY)) || {})[leagueSig]; } catch (e) {}
+  if (saved) {
+    league = saved.league; renames = saved.renames || {};
+    players.forEach(p => { if (p.origTeam in renames) { p.sheetTeam = renames[p.origTeam]; if (p.team) p.team = p.sheetTeam; } });
+  } else {
+    renames = {}; league = [];
+    [...found.keys()].sort((a, b) => a.localeCompare(b)).forEach(name => {
+      const d = found.get(name) || "Teams";
+      let g = league.find(x => x.name === d); if (!g) league.push(g = { name: d, teams: [] });
+      g.teams.push(name);
+    });
+    if (!league.length) league = [{ name: "Division 1", teams: Array.from({ length: 6 }, (_, i) => `Team ${i + 1}`) }];
+  }
+  draftFor = null; openDivs = null;
+}
+function saveLeague() { try { const all = JSON.parse(localStorage.getItem(LEAGUE_KEY)) || {}; all[leagueSig] = { league, renames }; localStorage.setItem(LEAGUE_KEY, JSON.stringify(all)); } catch (e) {} }
+// Highest level first, in the same order as the score divisions; other names keep the order they were added in.
 const divRank = d => { const i = DIVISIONS.findIndex(x => norm(x[1]) === norm(d)); return i < 0 ? DIVISIONS.length : i; };
-const divisionNames = () => [...new Set(players.filter(p => p.sheetTeam).map(p => p.division).filter(Boolean))].sort((a, b) => divRank(a) - divRank(b) || a.localeCompare(b));
-const myDivision = () => { const me = mePlayer(), d = me && me.sheetTeam ? me.division : sugCfg.division; return divisionNames().includes(d) ? d : ""; };
-const divisionTeams = () => { const d = myDivision(); return d ? sheetTeamNames().filter(n => players.some(p => p.sheetTeam === n && p.division === d)) : sheetTeamNames(); };
-// Every team in that division in saved order, with my own team pulled into the drafting places if it is further down.
-function sheetOrder() {
-  const names = divisionTeams(), saved = (sugCfg.order || []).filter(n => names.includes(n));
-  const full = saved.concat(names.filter(n => !saved.includes(n)));
-  const mine = (mePlayer() || {}).sheetTeam, i = full.indexOf(mine), T = sugCfg.teams;
-  if (T >= 2 && i >= T) full.splice(T - 1, 0, ...full.splice(i, 1));
-  return full;
+const divisions = () => league.slice().sort((a, b) => divRank(a.name) - divRank(b.name));
+const allTeams = () => league.flatMap(g => g.teams);
+const divisionOf = team => (league.find(g => g.teams.includes(team)) || {}).name || "";
+const myTeamName = () => [(mePlayer() || {}).sheetTeam, sugCfg.myTeam].find(n => n && divisionOf(n)) || "";
+// Divisions draft separately: my team's, else the one last opened, else the only one there is.
+const myDivision = () => divisionOf(myTeamName()) || (league.some(g => g.name === sugCfg.division) ? sugCfg.division : league.length === 1 ? league[0].name : "");
+const draftOrder = () => ((league.find(g => g.name === myDivision()) || {}).teams || []).slice();
+const mySlot = order => order.indexOf(myTeamName()) + 1;
+// Jumping on a team makes it mine, and me its top-rated player (if it has one).
+function setMyTeam(name) {
+  sugCfg.myTeam = name; sugCfg.division = divisionOf(name); saveSug();
+  setMe(players.filter(p => p.sheetTeam === name).sort((a, b) => (b.overall ?? -Infinity) - (a.overall ?? -Infinity))[0] || null);
 }
-// Names in the saved (dragged) order; ones never moved keep their place at the end.
-const bySaved = names => { const s = sugCfg.order || [], at = n => { const i = s.indexOf(n); return i < 0 ? Infinity : i; }; return names.slice().sort((a, b) => at(a) === at(b) ? 0 : at(a) - at(b)); };
-// Teams in first-round order, as many as the Teams box says: sheet team names, otherwise Team 1..N.
-function draftOrder() {
-  const T = sugCfg.teams >= 2 ? sugCfg.teams : 0;
-  return sheetTeamNames().length >= 2 ? sheetOrder().slice(0, T) : bySaved(Array.from({ length: T }, (_, i) => `Team ${i + 1}`));
+
+/* Editing */
+function askName(what, current, taken) {
+  const v = (prompt(`${what} name`, current) || "").trim();
+  if (!v || v === current) return "";
+  if (taken.some(x => norm(x) === norm(v))) { alert(`There is already a ${what.toLowerCase()} called ${v}.`); return ""; }
+  return v;
 }
-// My first-round slot: where my team sits in the order, otherwise what was typed.
-function mySlot(order) {
-  const me = mePlayer(), i = me && me.sheetTeam ? order.indexOf(me.sheetTeam) : -1;
-  return i >= 0 ? i + 1 : sugCfg.slot;
+// Gives a team a new name, or removes it when "to" is empty (its picks go back into the pool).
+function moveName(from, to) {
+  players.forEach(p => { if (p.sheetTeam === from) { renames[p.origTeam] = to; p.sheetTeam = to; if (p.team) p.team = to; } });
+  [...pickTeam].forEach(([key, team]) => { if (team !== from) return; if (to) pickTeam.set(key, to); else { pickTeam.delete(key); drafted.delete(key); draftSource.delete(key); } });
+  if (sugCfg.myTeam === from) sugCfg.myTeam = to;
+  if (draftFor === from) draftFor = to || null;
+}
+function edit(action, div, team) {
+  const g = league.find(x => x.name === div);
+  if (action === "addDiv") { const v = askName("Division", "", league.map(x => x.name)); if (!v) return; league.push({ name: v, teams: [] }); openDivs = new Set([...(openDivs || []), v]); }
+  else if (action === "renameDiv") { const v = askName("Division", g.name, league.map(x => x.name)); if (!v) return; if (openDivs?.delete(g.name)) openDivs.add(v); if (sugCfg.division === g.name) sugCfg.division = v; g.name = v; }
+  else if (action === "delDiv") { if (!confirm(`Delete the ${g.name} division and its ${g.teams.length} team(s)? Players on them go back into the pool.`)) return; g.teams.forEach(t => moveName(t, "")); league = league.filter(x => x !== g); }
+  else if (action === "addTeam") { let n = 1; while (allTeams().includes(`Team ${n}`)) n++; const v = (prompt("Team name", `Team ${n}`) || "").trim(); if (!v) return; if (allTeams().some(x => norm(x) === norm(v))) { alert(`There is already a team called ${v}.`); return; } g.teams.push(v); openDivs = new Set([...(openDivs || [myDivision()]), g.name]); }
+  else if (action === "renameTeam") { const v = askName("Team", team, allTeams()); if (!v) return; g.teams[g.teams.indexOf(team)] = v; moveName(team, v); }
+  else if (action === "delTeam") { if (!confirm(`Delete ${team}? Players on it go back into the pool.`)) return; g.teams.splice(g.teams.indexOf(team), 1); moveName(team, ""); }
+  saveLeague(); saveSug(); saveDrafted();
+  if (forTeam()) jumpTo(draftFor);
+  renderResults();
 }
 const teamAt = (k, order) => { const T = order.length, r = Math.floor(k / T); return order[r % 2 ? T - 1 - k % T : k % T]; };
-const myTeamName = () => { const o = draftOrder(); return o[mySlot(o) - 1] || (mePlayer() || {}).sheetTeam || ""; };
-// A team clicked in Team view: its pick is being entered, whatever the clock says. Cleared after one pick.
+// A team clicked in Team view: its pick is being entered, whatever the clock says; moves on after each pick.
 let draftFor = null, draftAt = 0;     // draftAt: that team's place in the pick sequence
 // Where a team picks in the round now under way.
 const seatOf = (name, order) => { const T = order.length, r = Math.floor(picksMade() / T), i = order.indexOf(name); return r * T + (r % 2 ? T - 1 - i : i); };
@@ -686,9 +734,8 @@ function renderRoster() {
 /* ---------- Suggest a player ---------- */
 const SUG_KEY = "vb-suggest-v1";
 const DEFAULT_NEEDS = { libero: 1, setter: 1, middle: 2, outside: 2, opposite: 1 };
-let sugCfg = { below: 2, gap: 6, teams: 6, slot: 0, needs: {} };
+let sugCfg = { below: 2, needs: {}, division: "", myTeam: "" };
 try { Object.assign(sugCfg, JSON.parse(localStorage.getItem(SUG_KEY)) || {}); } catch (e) {}
-if (!sugCfg.teams) sugCfg.teams = 6;   // older saves stored 0
 const saveSug = () => { try { localStorage.setItem(SUG_KEY, JSON.stringify(sugCfg)); } catch (e) {} };
 const needFor = pos => Number.isFinite(sugCfg.needs[pos]) ? sugCfg.needs[pos] : (DEFAULT_NEEDS[posKey(pos)] ?? 1);
 // Snake draft: pick k (0-based) is in round floor(k/T); odd rounds run backwards. Auto gap = other teams' picks between my coming pick and the one after it.
@@ -705,24 +752,14 @@ function snakeInfo() {
   }
   return { from, gap: chosen ? nxt - from : nxt - now - 1, wait: now - k, round: r + 1, pick: now + 1, slot: s, teams: T, current: k + 1, clock: teamAt(k, order), clockRound: Math.floor(k / T) + 1 };
 }
-const effGap = () => { const a = snakeInfo(); return a ? a.gap : sugCfg.gap; };
-function syncGap() {
-  const a = snakeInfo(), g = $("gapPicks");
-  g.disabled = !!a;
-  const fromSheet = sheetTeamNames().length >= 2, order = draftOrder();
-  $("slot").disabled = fromSheet && !!mePlayer()?.sheetTeam;
-  $("teams").value = sugCfg.teams; $("slot").value = a ? a.slot : sugCfg.slot;
-  $("orderWrap").hidden = !fromSheet;
-  const divs = divisionNames(), div = myDivision();
-  $("divWrap").hidden = !divs.length;
-  $("division").innerHTML = `<option value="">choose</option>` + divs.map(d => `<option${d === div ? " selected" : ""}>${esc(d)}</option>`).join("");
-  $("division").disabled = !!mePlayer()?.sheetTeam;
-  const mine = myTeamName();
-  $("order").innerHTML = fromSheet ? sheetOrder().map((n, i, all) => `<li${i < order.length ? "" : " class=\"out\" title=\"Not in this draft: beyond the number of teams\""}>${n === mine ? `<b>${esc(n)} (you)</b>` : esc(n)}<button data-move="-1" data-i="${i}" title="Earlier"${i ? "" : " disabled"}>&uarr;</button><button data-move="1" data-i="${i}" title="Later"${i < all.length - 1 ? "" : " disabled"}>&darr;</button></li>`).join("") : "";
-  const chosen = forTeam();
-  $("clock").innerHTML = chosen ? `Drafting for <b>${esc(chosen)}</b>${chosen === mine ? " (you)" : ""}: the next player you mark drafted goes to them, then it moves on &middot; ${nextUp(draftAt)} <button id="swapDir" title="Run the draft the other way from this team.">&#8646; Swap direction</button> <button id="forDone">Back to the clock</button>` : a ? `${div ? `${esc(div)} draft &middot; ` : ""}${fromSheet && divisionTeams().length !== sugCfg.teams ? `<span class="raw">(the sheet lists ${divisionTeams().length} teams${div ? " in this division" : ""}, Teams is set to ${sugCfg.teams})</span> &middot; ` : ""}Pick <b>#${a.current}</b> (round ${a.clockRound}) &middot; on the clock: <b>${a.wait ? esc(a.clock) : "you"}</b>${a.wait ? ` &middot; your next pick is #${a.pick}, ${a.wait} away` : ""} &middot; ${nextUp(a.current - 1)}` : "";
-  if (a) { g.value = a.gap; $("snakeNote").textContent = forTeam() ? `${a.gap} picks follow before ${forTeam()} picks again.` : `Snake draft: your pick is #${a.pick} (round ${a.round})${a.wait ? `, ${a.wait} pick${a.wait === 1 ? "" : "s"} away` : ", you are on the clock"}; ${a.gap} picks follow before your next turn.`; }
-  else { g.value = sugCfg.gap; $("snakeNote").textContent = fromSheet ? "Click your team in Team view (or \"This is me\" on your player card), then set the draft order, to track the snake draft." : sugCfg.teams || sugCfg.slot ? "Enter teams and your slot (1 to teams) to work the gap out automatically." : ""; }
+// Picks other teams make before I pick again; a rough figure until I have clicked my team.
+const effGap = () => { const a = snakeInfo(); return a ? a.gap : Math.max(0, (draftOrder().length || 6) - 1); };
+function renderClock() {
+  const a = snakeInfo(), chosen = forTeam(), div = myDivision(), mine = myTeamName(), box = $("clock");
+  if (!players.length) box.innerHTML = "";
+  else if (chosen) box.innerHTML = `Drafting for <b>${esc(chosen)}</b>${chosen === mine ? " (you)" : ""}: the next player you mark drafted goes to them, then it moves on &middot; ${nextUp(draftAt)} <button id="swapDir" title="Run the draft the other way from this team.">&#8646; Swap direction</button>`;
+  else if (a) box.innerHTML = `${esc(div)} draft &middot; Pick <b>#${a.current}</b> (round ${a.clockRound}) &middot; on the clock: <b>${a.wait ? esc(a.clock) : "you"}</b>${a.wait ? ` &middot; your next pick is #${a.pick}, ${a.wait} away` : ""} &middot; ${nextUp(a.current - 1)}`;
+  else box.innerHTML = `<span class="raw">${div ? "Click your team in Team view to start the pick counter." : "Open your division in Team view, then click your team, to start the pick counter."}</span>`;
 }
 function renderNeeds() {
   $("needs").innerHTML = Object.keys(matrix).map(pos => `<span>${esc(pos)} <input type="number" min="0" max="12" data-need="${esc(pos)}" value="${needFor(pos)}"></span>`).join("");
@@ -785,7 +822,7 @@ function suggest(mode) {
   const before = info ? simulate(k, info.wait) : [];
   const gone = before.map(x => x.p);
   pool = pool.filter(p => !gone.includes(p)); byOverall = byOverall.filter(p => !gone.includes(p));
-  const after = info ? simulate(info.from, info.gap + 1) : byOverall.slice(0, sugCfg.gap + 1).map(p => ({ team: "", p }));
+  const after = info ? simulate(info.from, info.gap + 1) : byOverall.slice(0, effGap() + 1).map(p => ({ team: "", p }));
   const gap = effGap();
   // Teams picking between my two turns that still have a spot open at each position.
   const rivals = info ? [...new Set(Array.from({ length: gap }, (_, i) => teamAt(info.from + i, order)))] : [];
@@ -819,7 +856,7 @@ function suggest(mode) {
 }
 
 function suggestReasons(r, S) {
-  const c = r.c, L = [], n = $("gapPicks").value || 0;
+  const c = r.c, L = [];
   const orank = c.overall === null ? 0 : 1 + players.filter(q => q.overall !== null && q.overall > c.overall).length;
   L.push(r.open > 0 && !r.full
     ? `Fills a need at ${esc(r.pos)} (${r.open} of ${S.needs[r.pos]} spots still open).`
@@ -840,11 +877,11 @@ function suggestReasons(r, S) {
 
 const openAlts = new Set();     // next-best players whose explanation is open
 function renderSuggest() {
-  syncGap();
+  renderClock();
   const box = $("suggest");
   if (!suggestMode) { box.innerHTML = ""; return; }
   if (!calc || !players.length) { box.innerHTML = `<section class="card"><div class="tag">Load a spreadsheet first.</div></section>`; return; }
-  const S = suggest(suggestMode); syncGap(); S.gapUsed = effGap();
+  const S = suggest(suggestMode); S.gapUsed = effGap();
   const title = S.anyPos ? "Suggested pick (ignoring position preferences)" : "Suggested pick (respecting position preferences)";
   const status = `<div class="tag" style="margin:.4rem 0">${S.team ? `<b>${esc(S.team)}</b> r` : "R"}oster so far: ${S.poss.map(pos => `${esc(pos)} ${S.filled[pos]}/${S.needs[pos]}`).join(" · ")} (${S.mine} on ${S.team ? "their" : "your"} roster, ${S.spotsLeft} spot${S.spotsLeft === 1 ? "" : "s"} still open). ${calc.useCut ? `Below-the-line picks: ${S.usedBelow} of ${sugCfg.below} used${S.belowLeft <= 0 ? " — none left, so everyone below the line is skipped" : ""}.` : "No cut-off rating is set, so there is no below-the-line limit."}</div>`;
   const head = `<div class="pc-head"><h2>${title}</h2><button id="sugClose">Close</button></div>` + (S.gone.length ? `<div class="tag">For your pick in ${S.gone.length}: expected to go first: ${S.before.slice(0, 12).map(x => `${esc(x.p.name)} (${esc(x.team)})`).join(", ")}${S.gone.length > 12 ? ` and ${S.gone.length - 12} more` : ""}.</div>` : "");
@@ -856,7 +893,7 @@ function renderSuggest() {
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
   const draftBtn = r => S.gone.length ? `<span class="tag">Draft button appears on your turn.</span>` : `<button class="primary sugDraft" data-i="${r.c.idx}" data-pos="${esc(r.pos)}">${forTeam() ? `Draft to ${esc(forTeam())}` : "I drafted them"} as ${esc(r.pos)}</button>`;
   // Each next-best row opens to the same explanation the top pick gets.
-  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "â€“" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "â€“"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="6"><ul>${suggestReasons(r, S).map(x => `<li>${x}</li>`).join("")}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
+  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${tag(r)}</td><td>${esc(r.pos)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td><td>${r.open > 0 && !r.full ? "Fills need" : "Depth"}${r.regret >= 0.25 ? `, wait costs ${r.regret.toFixed(2)}` : ""}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="6"><ul>${suggestReasons(r, S).map(x => `<li>${x}</li>`).join("")}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S).map(t => `<li>${t}</li>`).join("")}</ul></div>
@@ -869,22 +906,19 @@ let teamSource = null;     // "sheet" or "draft"; null = pick a sensible one
 let openDivs = null;       // divisions expanded in the team view; null = just mine
 function renderTeams() {
   const box = $("teamview");
-  const sheetNames = sheetTeamNames(), order = draftOrder(), names = sheetNames.length ? sheetNames : order;
-  if (!players.length || !names.length) { box.innerHTML = ""; return; }
-  const src = sheetTeamsIgnored ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
-  const mine = myTeamName(), divs = divisionNames();
+  if (!players.length) { box.innerHTML = ""; return; }
+  const onSheet = players.some(p => p.sheetTeam);
+  const src = sheetTeamsIgnored && onSheet ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
+  const mine = myTeamName();
   const members = n => players.filter(p => src === "sheet" ? p.sheetTeam === n : p.team === n || pickTeam.get(p.key) === n || (p.key === meKey && n === mine));
-  const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a><span class="raw">${esc(p.primary || "")}</span><span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "â€“"}</span></div>`;
-  const card = (n, i) => { const m = members(n); return `<div class="team${n === mine ? " mine" : ""}${n === forTeam() ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: you become its top-rated player and draft for it">${esc(n)}</button>${n === mine ? " (you)" : ""} <span class="raw">${m.length}</span></h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; };
-  const inDiv = d => names.filter(n => players.some(p => p.sheetTeam === n && p.division === d));
-  const ordered = list => sheetNames.length && order.length && list.includes(order[0]) ? sheetOrder().filter(n => list.includes(n)) : bySaved(list);
-  const groups = divs.length ? divs.map(d => [d, ordered(inDiv(d))]) : [["Teams", sheetNames.length ? ordered(names) : names]];
-  const open = openDivs || new Set([myDivision() || (divs.length ? "" : "Teams")]);
-  const body = groups.map(([d, list]) => `<details class="divgroup" data-div="${esc(d)}"${open.has(d) ? " open" : ""}><summary>${divs.length ? esc(d) : "All"} <span class="raw">${list.length} team${list.length === 1 ? "" : "s"}</span></summary><div class="teamgrid">${list.map(card).join("")}</div></details>`).join("");
-  const pick = sheetNames.length && sheetTeamsIgnored ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
-  box.innerHTML = `<section class="card"><h2>Teams</h2>${pick}${body}</section>`;
-}
-/* ---------- Player card ---------- */
+  const row = p => `<div><a class="pname" data-i="${p.idx}">${esc(p.name)}</a><span class="raw">${esc(p.primary || "")}</span><span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
+  const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
+  const card = (n, i) => { const m = members(n); return `<div class="team${n === mine ? " mine" : ""}${n === forTeam() ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: you become its top-rated player and draft for it">${esc(n)}</button>${n === mine ? " (you)" : ""} <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(row).join("") || `<span class="raw">No players yet</span>`}</div>`; };
+  const open = openDivs || new Set([myDivision()]);
+  const body = divisions().map(g => `<details class="divgroup" data-div="${esc(g.name)}"${open.has(g.name) ? " open" : ""}><summary>${esc(g.name)} <span class="raw">${g.teams.length} team${g.teams.length === 1 ? "" : "s"}</span> ${tool("renameDiv", "&#9998;", "Rename division")}${tool("delDiv", "&times;", "Delete division")} <button class="addTeam" data-act="addTeam">+ Add team</button></summary><div class="teamgrid">${g.teams.map(card).join("")}</div></details>`).join("");
+  const pick = sheetTeamsIgnored && onSheet ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
+  box.innerHTML = `<section class="card"><div class="pc-head"><h2>Teams</h2><button data-act="addDiv">+ Add division</button></div>${pick}${body}</section>`;
+}/* ---------- Player card ---------- */
 let selected = null;   // index into players
 let calc = null;       // latest scaling info from renderResults
 
@@ -1003,60 +1037,46 @@ $("playerCard").addEventListener("click", e => {
   markDrafted(p, b.dataset.by, openSource);
 });
 $("playerCard").addEventListener("click", e => { const b = e.target.closest(".meBtn"); if (b) setMe(b.dataset.i === "" ? null : players[+b.dataset.i]); });
-$("order").addEventListener("click", e => {
-  const b = e.target.closest("button[data-move]"); if (!b) return;
-  const o = sheetOrder(), i = +b.dataset.i, j = i + +b.dataset.move; [o[i], o[j]] = [o[j], o[i]];
-  sugCfg.order = o.concat((sugCfg.order || []).filter(n => !o.includes(n))); saveSug(); renderResults();
-});
-$("division").addEventListener("change", () => { sugCfg.division = $("division").value; saveSug(); renderResults(); });
 // Remember which divisions are expanded across re-renders ("toggle" does not bubble, hence capture).
 $("teamview").addEventListener("toggle", e => { if (!e.target.matches("details.divgroup")) return; openDivs = new Set([...$("teamview").querySelectorAll("details.divgroup[open]")].map(d => d.dataset.div)); }, true);
-$("clock").addEventListener("click", e => { if (e.target.id === "forDone") { draftFor = null; renderResults(); } else if (e.target.id === "swapDir") swapDirection(); });
+$("clock").addEventListener("click", e => { if (e.target.id === "swapDir") swapDirection(); });
 $("teamview").addEventListener("click", e => {
+  const act = e.target.closest("[data-act]");
+  if (act) { e.preventDefault(); edit(act.dataset.act, act.closest("details.divgroup")?.dataset.div, act.closest(".team")?.dataset.team); return; }
   const d = e.target.closest(".draftFor");
-  if (d) { const name = d.dataset.team; draftFor = name; const top = players.filter(p => p.sheetTeam === name).sort((a, b) => (b.overall ?? -Infinity) - (a.overall ?? -Infinity))[0]; if (top) { useDivision(top.division); setMe(top); } jumpTo(name); suggestMode = suggestMode || "pref"; renderResults(); $("clock").scrollIntoView({ block: "start", behavior: "smooth" }); return; } const a = e.target.closest("a.pname"); if (a) selectPlayer(+a.dataset.i); });
-// Clicking into a division (opening it, or jumping on one of its teams) sets Teams to the number of teams it has on the sheet.
-function useDivision(d) {
-  const n = sheetTeamNames().filter(t => players.some(p => p.sheetTeam === t && p.division === d)).length;
-  if (n < 2) return false;
-  sugCfg.division = d; sugCfg.teams = n; saveSug(); return true;
-}
-$("teamview").addEventListener("click", e => {
-  const s = e.target.closest("details.divgroup > summary"); if (!s || s.parentElement.open) return;   // only when opening
-  const d = s.parentElement.dataset.div, me = mePlayer();
-  if (me && me.sheetTeam && me.division !== d) return;   // just looking at another division: my draft is unchanged
-  if (!useDivision(d)) return;
+  if (d) { const name = d.dataset.team; setMyTeam(name); jumpTo(name); suggestMode = suggestMode || "pref"; renderResults(); $("clock").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  const a = e.target.closest("a.pname"); if (a) { selectPlayer(+a.dataset.i); return; }
+  // Opening a division makes it the one drafting, unless my team is in another (then it is just a look).
+  const s = e.target.closest("details.divgroup > summary"); if (!s || s.parentElement.open) return;
+  const div = s.parentElement.dataset.div, mine = myTeamName();
+  if (mine && divisionOf(mine) !== div) return;
   e.preventDefault();                                    // open it ourselves so the re-render keeps it open
-  openDivs = new Set([...$("teamview").querySelectorAll("details.divgroup[open]")].map(x => x.dataset.div).concat(d));
-  renderResults();
-});
-// Drag a team card onto another in the same group to take its place in the draft order.
+  openDivs = new Set([...$("teamview").querySelectorAll("details.divgroup[open]")].map(x => x.dataset.div).concat(div));
+  sugCfg.division = div; saveSug(); renderResults();
+});// Drag a team card onto another to take its place in the draft order; onto another division to move it there.
 let dragTeam = null;
 $("teamview").addEventListener("dragstart", e => { const c = e.target.closest(".team"); if (!c) return; dragTeam = c.dataset.team; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragTeam); });
-$("teamview").addEventListener("dragover", e => { const c = e.target.closest(".team"); if (c && dragTeam) e.preventDefault(); });
+$("teamview").addEventListener("dragover", e => { if (dragTeam && e.target.closest("details.divgroup")) e.preventDefault(); });
 $("teamview").addEventListener("dragend", () => { dragTeam = null; });
 $("teamview").addEventListener("drop", e => {
-  const c = e.target.closest(".team"); if (!c || !dragTeam) return;
+  const box = e.target.closest("details.divgroup"); if (!box || !dragTeam) return;
   e.preventDefault();
-  const list = [...c.parentElement.querySelectorAll(".team")].map(x => x.dataset.team), from = list.indexOf(dragTeam), to = list.indexOf(c.dataset.team);
-  dragTeam = null;
-  if (from < 0 || from === to) return;
-  const slotted = !sheetTeamNames().length && sugCfg.slot ? list[sugCfg.slot - 1] : null;   // my typed slot follows my team
-  list.splice(to, 0, ...list.splice(from, 1));
-  sugCfg.order = list.concat((sugCfg.order || []).filter(n => !list.includes(n)));
-  if (slotted) { sugCfg.slot = list.indexOf(slotted) + 1; $("slot").value = sugCfg.slot; }
-  saveSug();
+  const name = dragTeam, onto = e.target.closest(".team")?.dataset.team; dragTeam = null;
+  if (onto === name) return;
+  const from = league.find(g => g.teams.includes(name)), to = league.find(g => g.name === box.dataset.div);
+  const at = onto ? to.teams.indexOf(onto) : to.teams.length;
+  from.teams.splice(from.teams.indexOf(name), 1);
+  to.teams.splice(at, 0, name);
+  saveLeague();
   if (forTeam()) jumpTo(draftFor);
   renderResults();
-});
-$("teamview").addEventListener("change", e => { if (e.target.id === "teamSrc") { teamSource = e.target.value; renderTeams(); } });
+});$("teamview").addEventListener("change", e => { if (e.target.id === "teamSrc") { teamSource = e.target.value; renderTeams(); } });
 $("resetDraft").addEventListener("click", () => {
   if (!confirm("Clear all drafted players and start the draft over?")) return;
-  drafted.clear(); draftSource.clear(); pickTeam.clear(); draftFor = null; saveDrafted(); renderResults();
+  drafted.clear(); draftSource.clear(); pickTeam.clear(); draftFor = null; saveDrafted(); setDefaultCutoff(); renderResults();
 });
-$("belowAllowed").value = sugCfg.below; $("gapPicks").value = sugCfg.gap; $("teams").value = sugCfg.teams; $("slot").value = sugCfg.slot;
-const readSug = () => { sugCfg.below = Math.max(0, parseInt($("belowAllowed").value, 10) || 0); if (!$("gapPicks").disabled) sugCfg.gap = Math.max(0, parseInt($("gapPicks").value, 10) || 0); sugCfg.teams = Math.max(0, parseInt($("teams").value, 10) || 0); if (!$("slot").disabled) sugCfg.slot = Math.max(0, parseInt($("slot").value, 10) || 0); saveSug(); renderResults(); };
-["belowAllowed", "gapPicks", "teams", "slot"].forEach(id => $(id).addEventListener("input", readSug));
+$("belowAllowed").value = sugCfg.below;
+$("belowAllowed").addEventListener("input", () => { sugCfg.below = Math.max(0, parseInt($("belowAllowed").value, 10) || 0); saveSug(); renderResults(); });
 $("needs").addEventListener("input", e => { const t = e.target; if (!t.dataset.need) return; sugCfg.needs[t.dataset.need] = Math.max(0, parseInt(t.value, 10) || 0); saveSug(); renderResults(); });
 const openSuggest = mode => { suggestMode = mode; renderSuggest(); $("suggest").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
 $("sugPref").addEventListener("click", () => openSuggest("pref"));
