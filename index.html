@@ -151,6 +151,8 @@
   #trade { margin-bottom:0; } #trade .swap { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin:.6rem 0; } #trade .side { display:flex; flex-direction:column; gap:2px; border:1px solid rgba(128,128,128,.35); border-radius:8px; padding:8px 14px; min-width:180px; } #trade .arrows { font-size:1.8rem; color:var(--accent); }
   #trade .odds { position:relative; height:1.4rem; border-radius:999px; background:rgba(128,128,128,.18); overflow:hidden; max-width:420px; } #trade .odds span { position:absolute; inset:0 auto 0 0; background:var(--accent); opacity:.35; } #trade .odds b { position:relative; display:block; text-align:center; font-size:.8rem; line-height:1.4rem; }
   #trade tr.alt { cursor:pointer; } #trade .trade-done { margin:.4rem 0; font-weight:600; }
+  img.photo { width:150px; max-height:200px; object-fit:cover; border-radius:8px; border:1px solid rgba(128,128,128,.35); } .pcard img.photo { float:right; margin:0 0 .6rem 1rem; }
+  #suggest .sugside { display:flex; flex-direction:column; align-items:flex-end; gap:.6rem; } #suggest tr.altwhy img.photo { float:right; margin:0 0 .6rem 1rem; }
 </style>
 </head>
 <body>
@@ -359,6 +361,10 @@ const cleanHeader = s => norm(s).replace(/^﻿/, "").replace(/\s*\/\s*/g, "/").r
 const skillAlias = h => ALIASES[h] || ALIASES[h.replace(/\s+(rating|skill|score)$/, "")] || [];
 const num = v => { const n = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? null : n; };
 
+// The first web address in the cell ("file.jpg (https://...)" and plain links both work).
+const photoUrl = v => (String(v ?? "").match(/https:\/\/[^\s()"'<>,]+/) || [""])[0];
+const photoTag = p => p.photo ? `<img class="photo" src="${esc(p.photo)}" alt="Photo of ${esc(p.name)}" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+
 function parsePlayers(rows) {
   const hi = rows.findIndex(r => r.some(c => norm(c) !== ""));
   if (hi < 0) throw new Error("The player sheet is empty.");
@@ -380,6 +386,7 @@ function parsePlayers(rows) {
   const divCol = header.findIndex(h => h && /^division\b/.test(h));   // usually "Division (from Team Name)"
   // A draft sheet ticks its captains and the players that set a division's cut-off.
   const capCol = header.indexOf("captain"), cutCol = header.indexOf("cutoff");
+  const photoCol = header.findIndex(h => /^(photo|picture|image|headshot)( url| link)?$/.test(h));
   const ticked = (r, i) => i >= 0 && /^(checked|true|yes|y|x|1)$/i.test(String(r[i] ?? "").trim());
   const out = [], marks = [];
   for (const r of rows.slice(hi + 1)) {
@@ -394,6 +401,7 @@ function parsePlayers(rows) {
     out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, division: divCol >= 0 ? String(r[divCol] ?? "").trim() : "", sheetTeam: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
     const p = out[out.length - 1];
     p.captain = ticked(r, capCol);
+    p.photo = photoCol >= 0 ? photoUrl(r[photoCol]) : "";
   }
   // The lowest rating among the ticked rows is the top division's cut-off.
   const cutMark = marks.length ? { division: DIVISIONS[0][1], rating: Math.min(...marks) } : null;
@@ -995,11 +1003,11 @@ function renderSuggest() {
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
   const draftBtn = r => `<button class="primary sugDraft" data-i="${r.c.idx}" data-pos="${esc(r.pos)}">Draft ${S.team ? `to ${esc(S.team)} ` : ""}as ${esc(r.pos)}</button>`;
   // Each next-best row opens to the same explanation the top pick gets.
-  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}${r.open > 0 && !r.full ? "" : `<span class="badge warnb" title="That position is already filled, so this is a bench-level pick">Depth</span>`}${r.regret >= 0.25 ? `<span class="badge warnb" title="Pass now and the best you would likely still get at this position scores this much lower">Wait costs ${r.regret.toFixed(2)}</span>` : ""}</td><td>${esc(r.pos)}${prefBadge(r.pl)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="5"><ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
+  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}${r.open > 0 && !r.full ? "" : `<span class="badge warnb" title="That position is already filled, so this is a bench-level pick">Depth</span>`}${r.regret >= 0.25 ? `<span class="badge warnb" title="Pass now and the best you would likely still get at this position scores this much lower">Wait costs ${r.regret.toFixed(2)}</span>` : ""}</td><td>${esc(r.pos)}${prefBadge(r.pl)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="5">${photoTag(r.c)}<ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S)}</ul>${REASON_KEY}</div>
-      ${draftBtn(top)}</div>
+      <div class="sugside">${draftBtn(top)}${photoTag(top.c)}</div></div>
     ${alts.length ? `<div class="tablewrap"><table><tr><th></th><th>Next best</th><th>Position</th><th class="num">Score</th><th class="num">Rating</th><th class="num">Height</th></tr>${altRows}</table></div>` : ""}</section>`;
 }
 
@@ -1048,7 +1056,7 @@ function renderCard() {
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
   box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
-    <div class="formula">${[listed ? `Listed: ${listed}` : "", p.height ? `Height: ${esc(p.height)}` : ""].filter(Boolean).join(" &middot; ")}</div>
+    ${photoTag(p)}<div class="formula">${[listed ? `Listed: ${listed}` : "", p.height ? `Height: ${esc(p.height)}` : ""].filter(Boolean).join(" &middot; ")}</div>
     ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}
     <div class="draftbox">${p.team
       ? `<span class="badge bu">On team</span> <b>${esc(p.team)}</b> &mdash; already on a team, so not eligible to be drafted.`
@@ -1074,7 +1082,7 @@ const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "
 // Only what the app uses is written out: other columns of the sheet (phone numbers and so on) are never included.
 function draftSnapshot() {
   return { kind: FILE_KIND, version: 1, saved: new Date().toISOString(),
-    players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary, captain: p.captain })),
+    players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary, captain: p.captain, photo: p.photo })),
     teamsIgnored: sheetTeamsIgnored, league, renames, leagueSig, matrix, matrixSource,
     defaultCut, drafted: [...drafted], draftSource: [...draftSource], roles: [...roles], pickTeam: [...pickTeam], sugCfg,
     checks: Object.fromEntries(CHECKS.map(id => [id, $(id).checked])), fields: Object.fromEntries(FIELDS.map(id => [id, $(id).value])) };
@@ -1093,7 +1101,7 @@ async function importDraft(file) {
     if (s.kind !== FILE_KIND || !Array.isArray(s.players) || !s.players.length) throw new Error("That file is not a draft exported from this page.");
     if (picksMade() && !confirm("Replace the draft on screen with the one in this file?")) return;
     const text = v => String(v ?? ""), number = v => typeof v === "number" && isFinite(v) ? v : null;
-    players = s.players.map((p, idx) => ({ idx, captain: !!p.captain, name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
+    players = s.players.map((p, idx) => ({ idx, captain: !!p.captain, photo: photoUrl(p.photo), name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
       skills: Object.fromEntries(SKILLS.map(k => [k, number(p.skills?.[k])])) }));
     sheetTeamsIgnored = !!s.teamsIgnored; league = s.league || []; renames = s.renames || {}; leagueSig = s.leagueSig || "";
     matrix = s.matrix || matrix; matrixSource = s.matrixSource || "imported file";
