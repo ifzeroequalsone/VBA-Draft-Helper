@@ -150,7 +150,7 @@
   @media print { #drop, details, .controls, #status, .search { display:none; } body { background:#fff; } }
   #trade { margin-bottom:0; } #trade .swap { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin:.6rem 0; } #trade .side { display:flex; flex-direction:column; gap:2px; border:1px solid rgba(128,128,128,.35); border-radius:8px; padding:8px 14px; min-width:180px; } #trade .arrows { font-size:1.8rem; color:var(--accent); }
   #trade .odds { position:relative; height:1.4rem; border-radius:999px; background:rgba(128,128,128,.18); overflow:hidden; max-width:420px; } #trade .odds span { position:absolute; inset:0 auto 0 0; background:var(--accent); opacity:.35; } #trade .odds b { position:relative; display:block; text-align:center; font-size:.8rem; line-height:1.4rem; }
-  #trade .pitch { margin:.4rem 0 .8rem; padding:8px 12px; border:1px dashed rgba(128,128,128,.6); border-radius:8px; font-size:.85rem; } #trade tr.alt { cursor:pointer; } #trade .trade-done { margin:.4rem 0; font-weight:600; }
+  #trade tr.alt { cursor:pointer; } #trade .trade-done { margin:.4rem 0; font-weight:600; }
 </style>
 </head>
 <body>
@@ -378,7 +378,10 @@ function parsePlayers(rows) {
   const primCol = col(["primary", "primary position", "primary preferred position", "primary preferred"], /^primary\b/);
   const secCol = col(["secondary", "secondary position", "secondary preferred position", "secondary preferred"], /^secondary\b/);
   const divCol = header.findIndex(h => h && /^division\b/.test(h));   // usually "Division (from Team Name)"
-  const out = [];
+  // A draft sheet ticks its captains and the players that set a division's cut-off.
+  const capCol = header.indexOf("captain"), cutCol = header.indexOf("cutoff");
+  const ticked = (r, i) => i >= 0 && /^(checked|true|yes|y|x|1)$/i.test(String(r[i] ?? "").trim());
+  const out = [], marks = [];
   for (const r of rows.slice(hi + 1)) {
     const name = String(r[nameCol] ?? "").trim();
     if (!name) continue;
@@ -387,13 +390,23 @@ function parsePlayers(rows) {
     if (!any) continue;
     const team = teamCol >= 0 ? String(r[teamCol] ?? "").trim() : "";
     const id = idCol >= 0 ? String(r[idCol] ?? "").trim() : "";
+    if (ticked(r, cutCol) && ratingCol >= 0 && num(r[ratingCol]) !== null) marks.push(num(r[ratingCol]));
     out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, division: divCol >= 0 ? String(r[divCol] ?? "").trim() : "", sheetTeam: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
+    const p = out[out.length - 1];
+    p.captain = ticked(r, capCol);
   }
+  // The lowest rating among the ticked rows is the top division's cut-off.
+  const cutMark = marks.length ? { division: DIVISIONS[0][1], rating: Math.min(...marks) } : null;
+  // With no teams on the sheet, the ticked captains start them: 6 per division by overall rating, so those inside
+  // the cut-off lead the top division. Captains left over once every division has 6 stay in the pool.
+  const TEAMS_PER_DIVISION = 6;
+  if (!out.some(p => p.team)) out.filter(p => p.captain).sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0) || a.name.localeCompare(b.name))
+    .slice(0, DIVISIONS.length * TEAMS_PER_DIVISION).forEach((p, i) => { p.team = p.sheetTeam = p.name; p.division = DIVISIONS[Math.floor(i / TEAMS_PER_DIVISION)][1]; });
   // A sheet where everyone has a team is a past season's roster: teams there say nothing about who is still available.
   let teamsIgnored = false;
   if (out.length && out.every(p => p.team)) { out.forEach(p => { p.team = ""; }); teamsIgnored = true; }
   sheetTeamsIgnored = teamsIgnored;
-  return { players: out, missing, teamsIgnored };
+  return { players: out, missing, teamsIgnored, cutMark, hasCutCol: cutCol >= 0 };
 }
 
 function parseMatrix(rows) {
@@ -424,7 +437,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 // Heights come as 6'-3, 6'3", 6-3, or plain inches (71); show them as 6'3". Anything unrecognized is shown as typed.
 function fmtHeight(v) {
-  const t = String(v ?? "").trim(); if (!t) return "";
+  const t = String(v ?? "").trim().replace(/^"+|"+$/g, "").trim(); if (!t) return "";   // some exports wrap heights in extra quotes
   let m = t.match(/^(\d)\s*(?:'|ft|-|\s)\s*-?\s*(\d{1,2})?\s*(?:"|in)?$/i);
   if (m) return `${m[1]}'${m[2] || 0}"`;
   m = t.match(/^(\d{2})(?:\.\d+)?\s*(?:"|in)?$/i);
@@ -569,7 +582,7 @@ async function handleFile(file) {
 }
 
 function loadData(playerRows, matrixRows, label, note = "") {
-  const { players: ps, missing, teamsIgnored } = parsePlayers(playerRows);
+  const { players: ps, missing, teamsIgnored, cutMark, hasCutCol } = parsePlayers(playerRows);
   if (!ps.length) throw new Error("No players with ratings were found.");
   players = ps; players.forEach((p, i) => p.idx = i); selected = null; $("search").value = "";
   let msg = `Loaded ${ps.length} players from ${label}${note}.`, cls = "";
@@ -581,6 +594,16 @@ function loadData(playerRows, matrixRows, label, note = "") {
   if (teamsIgnored) { msg += " Every player had a team listed (a past season?), so teams are ignored and everyone counts as available (Team view still shows them)."; cls = "warn"; }
   if (missing.length) { msg +=` Missing skill columns: ${missing.join(", ")} (treated as 0).`; cls = "warn"; }
   initLeague();
+  sugCfg.noDefaultCut = hasCutCol;
+  if (cutMark) {
+    const g = divNamed(cutMark.division);
+    if (g.name) {
+      if (g.sheetCut !== cutMark.rating) { g.cut = g.sheetCut = cutMark.rating; saveLeague(); }
+      if (!activeDivision() || !draftOrder().length) sugCfg.division = g.name;
+      msg += ` ${g.name} cut-off is ${g.cut}, from the ticked rows.`;
+    }
+  }
+  saveSug();
   setDefaultCutoff();
   setStatus(msg, cls);
   renderMatrix(); renderResults();
@@ -599,7 +622,7 @@ const belowOf = g => g.below ?? sugCfg.below;
 const belowLimit = () => belowOf(divNamed(activeDivision()));
 function setDefaultCutoff() {
   const r = players.filter(p => isAvailable(p) && p.overall !== null).map(p => p.overall).sort((a, b) => b - a);
-  defaultCut = r.length ? Math.round(r[Math.min(30, r.length) - 1] * 10) / 10 : "";   // to the nearest tenth
+  defaultCut = r.length && !sugCfg.noDefaultCut ? Math.round(r[Math.min(30, r.length) - 1] * 10) / 10 : "";   // to the nearest tenth
 }
 
 /* ---------- Draft status ---------- */
@@ -990,7 +1013,7 @@ function renderTeams() {
   const src = sheetTeamsIgnored && onSheet ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
   const current = viewTeam();
   const members = n => src === "sheet" ? players.filter(p => p.sheetTeam === n) : teamMembers(n);
-  const row = (p, under) => `<div${under ? ` class="below" title="Below the line (rated ${fmt(p.overall)})"` : ""}><a class="pname" data-i="${p.idx}">${esc(p.name)}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
+  const row = (p, under) => `<div${under ? ` class="below" title="Below the line (rated ${fmt(p.overall)})"` : ""}><a class="pname" data-i="${p.idx}">${esc(p.name)}${p.captain ? ` <span class="badge warnb" title="Captain">C</span>` : ""}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
   const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
   const card = (n, i, cut) => { const m = members(n); return `<div class="team${n === current ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: see its roster and suggestions, and draft for it">${esc(n)}</button> <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(p => row(p, p.overall !== null && p.overall < cut)).join("") || `<span class="raw">No players yet</span>`}</div>`; };
   const open = openDivs || new Set([activeDivision()]);
@@ -1051,7 +1074,7 @@ const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "
 // Only what the app uses is written out: other columns of the sheet (phone numbers and so on) are never included.
 function draftSnapshot() {
   return { kind: FILE_KIND, version: 1, saved: new Date().toISOString(),
-    players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary })),
+    players: players.map(p => ({ name: p.name, key: p.key, team: p.team, sheetTeam: p.sheetTeam, origTeam: p.origTeam, division: p.division, skills: p.skills, overall: p.overall, height: p.height, primary: p.primary, secondary: p.secondary, captain: p.captain })),
     teamsIgnored: sheetTeamsIgnored, league, renames, leagueSig, matrix, matrixSource,
     defaultCut, drafted: [...drafted], draftSource: [...draftSource], roles: [...roles], pickTeam: [...pickTeam], sugCfg,
     checks: Object.fromEntries(CHECKS.map(id => [id, $(id).checked])), fields: Object.fromEntries(FIELDS.map(id => [id, $(id).value])) };
@@ -1070,12 +1093,12 @@ async function importDraft(file) {
     if (s.kind !== FILE_KIND || !Array.isArray(s.players) || !s.players.length) throw new Error("That file is not a draft exported from this page.");
     if (picksMade() && !confirm("Replace the draft on screen with the one in this file?")) return;
     const text = v => String(v ?? ""), number = v => typeof v === "number" && isFinite(v) ? v : null;
-    players = s.players.map((p, idx) => ({ idx, name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
+    players = s.players.map((p, idx) => ({ idx, captain: !!p.captain, name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
       skills: Object.fromEntries(SKILLS.map(k => [k, number(p.skills?.[k])])) }));
     sheetTeamsIgnored = !!s.teamsIgnored; league = s.league || []; renames = s.renames || {}; leagueSig = s.leagueSig || "";
     matrix = s.matrix || matrix; matrixSource = s.matrixSource || "imported file";
     drafted = draftedFrom(s.drafted); draftSource = new Map(s.draftSource || []); roles = new Map(s.roles || []); pickTeam = new Map(s.pickTeam || []);
-    Object.assign(sugCfg, { below: 2, needs: {}, division: "" }, s.sugCfg || {});
+    Object.assign(sugCfg, { below: 2, needs: {}, division: "", noDefaultCut: false }, s.sugCfg || {});
     selected = null; draftFor = null; openDivs = null; teamSource = null; suggestMode = null; openAlts.clear(); $("search").value = "";
     CHECKS.forEach(id => { if (s.checks && id in s.checks) { $(id).checked = !!s.checks[id]; $(id).dispatchEvent(new Event("change")); } });
     FIELDS.forEach(id => { if (s.fields && id in s.fields) $(id).value = s.fields[id]; });
@@ -1314,14 +1337,19 @@ const andList = list => list.map(p => p.name).join(" and ");
 function tradeReasons(d, T) {
   const L = [], add = (kind, text) => L.push(`<li class="${kind}">${text}</li>`);
   const mine = teamMembers(d.team), after = mine.filter(p => !d.give.includes(p)).concat(d.get);
-  const was = T.C.lineup(mine, true).seats, now = T.C.lineup(after, true).seats;
-  add("good", `Your best lineup gets <b>${d.mineUp.toFixed(2)}</b> stronger.`);
+  const best = T.C.lineup(mine, true).seats, now = T.C.lineup(after, true).seats;
+  // "was" is the roster as it stands: the role each player has, or the best spot for one without a role.
+  const was = new Map(mine.map(p => [p, roleOf(p.key) ?? best.get(p)]).filter(([, q]) => q));
+  add("good", `Your lineup fits better: <b>+${d.mineUp.toFixed(2)}</b> counting who plays where.`);
   const moved = [...now].filter(([p, q]) => !d.get.includes(p) && was.has(p) && was.get(p) !== q);
   if (moved.length) add("warn", `To make it work: <b>${moved.map(([p, q]) => `${esc(p.name)} shifts to ${esc(q)}`).join(", ")}</b>.`);
+  // Per position, only the players leaving it and arriving at it.
   for (const q of T.C.poss) {
     const at = seats => [...seats].filter(([, s]) => s === q).map(([p]) => p);
-    const a = at(was), b = at(now), sum = list => list.reduce((n, p) => n + T.C.sc[q][p.idx], 0), change = sum(b) - sum(a);
-    if (Math.abs(change) >= .05) add(change > 0 ? "good" : "warn", `${esc(q)}: ${esc(andList(a) || "nobody")} (${sum(a).toFixed(2)}) &rarr; ${esc(andList(b) || "nobody")} (${sum(b).toFixed(2)}).`);
+    const a = at(was), b = at(now), out = a.filter(p => !b.includes(p)), came = b.filter(p => !a.includes(p));
+    if (!out.length && !came.length) continue;
+    const named = list => list.map(p => `${esc(p.name)} (${fmt(p.overall)})`).join(" and "), change = out.length === came.length ? rated(came) - rated(out) : 0;
+    add(change > .005 ? "good" : change < -.005 ? "warn" : "info", `${esc(q)}: ${[out.length ? `${named(out)} out` : "", came.length ? `${named(came)} in` : ""].filter(Boolean).join(", ")}.`);
   }
   add(d.theirUp > 0 ? "good" : "bad", d.theirUp > 0 ? `${esc(d.other)} gets better too (+${d.theirUp.toFixed(2)}), so you can sell it with a straight face.`
     : `${esc(d.other)} gets worse (${d.theirUp.toFixed(2)}). Bring snacks. Maybe a lot of snacks.`);
@@ -1331,7 +1359,6 @@ function tradeReasons(d, T) {
   return L.join("");
 }
 
-const pitch = d => `Hey ${d.other}! Trade idea: you get ${andList(d.give)}, ${d.team} gets ${andList(d.get)}. ${d.theirUp > 0 ? "Honestly, it makes us both better." : "Trust me. (Please do not check the numbers.)"}`;
 
 function renderTrade() {
   const box = $("trade");
@@ -1345,16 +1372,15 @@ function renderTrade() {
   if (!T.picks.length) return wrap("Suggested trade", `<div class="tag">No swap makes <b>${esc(team)}</b> better right now. Either you drafted like a genius or everyone else is out of players.</div>`);
   tradeShown = Math.min(tradeShown, T.picks.length - 1);
   const d = T.picks[tradeShown];
-  const side = (label, list) => `<div class="side"><span class="raw">${label}</span>${list.map(p => `<b>${tname(p)}</b>`).join("")}</div>`;
-  const rows = T.picks.map((x, i) => i === tradeShown ? "" : `<tr class="alt" data-t="${i}" title="Click to look at this one"><td>${verdict(x)}</td><td>${esc(x.other)}</td><td>${x.give.map(p => esc(p.name)).join("<br>")}</td><td>${x.get.map(p => esc(p.name)).join("<br>")}</td><td class="num">+${x.mineUp.toFixed(2)}</td><td class="num">${x.theirUp > 0 ? "+" : ""}${x.theirUp.toFixed(2)}</td><td class="num">${x.odds}%</td></tr>`).join("");
+  const side = (label, list) => `<div class="side"><span class="raw">${label}</span>${list.map(p => `<span><b>${tname(p)}</b> <span class="raw">${fmt(p.overall)}</span></span>`).join("")}</div>`;
+  const rows = T.picks.map((x, i) => i === tradeShown ? "" : `<tr class="alt" data-t="${i}" title="Click to look at this one"><td>${verdict(x)}</td><td>${esc(x.other)}</td><td>${x.give.map(p => `${esc(p.name)} <span class="raw">${fmt(p.overall)}</span>`).join("<br>")}</td><td>${x.get.map(p => `${esc(p.name)} <span class="raw">${fmt(p.overall)}</span>`).join("<br>")}</td><td class="num">+${x.mineUp.toFixed(2)}</td><td class="num">${x.theirUp > 0 ? "+" : ""}${x.theirUp.toFixed(2)}</td><td class="num">${x.odds}%</td></tr>`).join("");
   wrap(`Suggested trade for ${esc(team)}`, `
     <div class="sugtop"><div><div class="sugname"><span class="badge ${d.heist ? "bl" : "warnb"}">${verdict(d)}</span> with <b>${esc(d.other)}</b></div>
       <div class="swap">${side(`${esc(team)} sends`, d.give)}<span class="arrows">&#8646;</span>${side(`${esc(d.other)} sends`, d.get)}</div>
       <div class="odds" title="A rough guess from how much their lineup and ratings change"><span style="width:${d.odds}%"></span><b>${d.odds}% chance they say yes</b></div>
-      <ul>${tradeReasons(d, T)}</ul>${REASON_KEY}
-      <div class="pitch"><span id="pitchText">${esc(pitch(d))}</span> <button id="tradeCopy">Copy the pitch</button></div></div>
+      <ul>${tradeReasons(d, T)}</ul>${REASON_KEY}</div>
       <button class="primary" id="tradeGo">Make this trade</button></div>
-    ${rows ? `<div class="tablewrap"><table><tr><th>Other ideas</th><th>With</th><th>You send</th><th>You get</th><th class="num">You</th><th class="num">Them</th><th class="num">Odds</th></tr>${rows}</table></div>` : ""}`);
+    ${rows ? `<div class="tablewrap"><table><tr><th>Other ideas</th><th>With</th><th>You send</th><th>You get</th><th class="num" title="Change in your best lineup, counting position fit">Your fit</th><th class="num" title="Change in their best lineup, counting position fit">Their fit</th><th class="num">Odds</th></tr>${rows}</table></div>` : ""}`);
 }
 
 function makeTrade(d, T) {
@@ -1386,7 +1412,6 @@ $("sugTrade").addEventListener("click", () => { tradeOpen = true; tradeShown = 0
 $("trade").addEventListener("click", e => {
   if (e.target.id === "tradeClose") { tradeOpen = false; renderTrade(); return; }
   if (e.target.id === "tradeUndo") { undoTrade(); return; }
-  if (e.target.id === "tradeCopy") { const b = e.target; navigator.clipboard?.writeText($("pitchText").textContent).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy"; }); return; }
   if (e.target.id === "tradeGo") { const T = findTrades(); if (T.picks[tradeShown]) makeTrade(T.picks[tradeShown], T); return; }
   const a = e.target.closest("a.pname"); if (a) { selectPlayer(+a.dataset.i); return; }
   const row = e.target.closest("tr.alt"); if (row) { tradeShown = +row.dataset.t; renderTrade(); }

@@ -91,4 +91,8 @@ Once every player above the line has been drafted, suggestions stop considering 
 
 ## Trade ideas
 
-**Suggest a trade** looks for one-for-one and two-for-two swaps between the selected team and the others in its division. It shows what each side gains, a rough chance the other team agrees, and a message to send them. **Make this trade** moves the players and can be undone. Only drafted players can be traded.
+**Suggest a trade** looks for one-for-one and two-for-two swaps between the selected team and the others in its division. It shows what each side gains, and a rough chance the other team agrees. **Make this trade** moves the players and can be undone. Only drafted players can be traded.
+
+## Draft sheets
+
+A sheet with a *Captain* column starts 6 teams per division, captains placed by overall rating from Elite down; captains left over stay in the pool. Rows ticked in a *Cutoff* column set Elite's cut-off to the lowest ticked rating. Everyone else is available to every division.
