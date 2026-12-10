@@ -96,3 +96,5 @@ Once every player above the line has been drafted, suggestions stop considering 
 ## Draft sheets
 
 A sheet with a *Captain* column starts 6 teams per division, captains placed by overall rating from Elite down; captains left over stay in the pool. Rows ticked in a *Cutoff* column set Elite's cut-off to the lowest ticked rating. Everyone else is available to every division.
+
+A *Photo* column with web links shows each player's picture on their card and in opened suggestions. Airtable's links expire after a few hours, so export a fresh sheet before the draft.
