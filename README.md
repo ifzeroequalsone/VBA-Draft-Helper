@@ -88,3 +88,7 @@ Suggestions compare the above-the-line players left at each position with the op
 The cut-off rating and the number of below-the-line picks are set at the right of each division's header in Teams. Players under their division's cut-off are marked in red on the team cards.
 
 Once every player above the line has been drafted, suggestions stop considering the line.
+
+## Trade ideas
+
+**Suggest a trade** looks for one-for-one and two-for-two swaps between the selected team and the others in its division. It shows what each side gains, a rough chance the other team agrees, and a message to send them. **Make this trade** moves the players and can be undone. Only drafted players can be traded.
