@@ -67,11 +67,11 @@
   .search { margin:1rem 0; position:relative; max-width:440px; }
   .searchrow { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin:1rem 0; } .searchrow .search { margin:0; flex:1 1 280px; }
   .needs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:.35rem .8rem; margin-top:.3rem; } .needs span { font-size:.8rem; font-weight:600; color:var(--brand); display:flex; justify-content:space-between; align-items:center; gap:.4rem; } .needs input { width:3.4rem; } .needs-wrap { width:100%; } .needs-head { font-size:.85rem; font-weight:600; color:var(--brand); }
-  #suggest .pc-head h2 { color:#fff; }
-  #suggest .sugtop ul, #suggest tr.altwhy ul { list-style:none; margin-left:0; } #suggest li.good, #suggest li.warn, #suggest li.bad, #suggest li.info { border-left:7px solid var(--k); background:var(--kb); padding:3px 10px; border-radius:4px; margin:4px 0; }
-  .why-key .good, #suggest li.good { --k:#15803d; --kb:#d3f2dc; } .why-key .warn, #suggest li.warn { --k:#e08a00; --kb:#ffe9b3; } .why-key .bad, #suggest li.bad { --k:#c8102e; --kb:#fbd0d6; } .why-key .info, #suggest li.info { --k:#a9b4bf; --kb:transparent; }
+  :is(#suggest,#trade) .pc-head h2 { color:#fff; }
+  :is(#suggest,#trade) .sugtop ul, :is(#suggest,#trade) tr.altwhy ul { list-style:none; margin-left:0; } :is(#suggest,#trade) li.good, :is(#suggest,#trade) li.warn, :is(#suggest,#trade) li.bad, :is(#suggest,#trade) li.info { border-left:7px solid var(--k); background:var(--kb); padding:3px 10px; border-radius:4px; margin:4px 0; }
+  .why-key .good, :is(#suggest,#trade) li.good { --k:#15803d; --kb:#d3f2dc; } .why-key .warn, :is(#suggest,#trade) li.warn { --k:#e08a00; --kb:#ffe9b3; } .why-key .bad, :is(#suggest,#trade) li.bad { --k:#c8102e; --kb:#fbd0d6; } .why-key .info, :is(#suggest,#trade) li.info { --k:#a9b4bf; --kb:transparent; }
   .why-key { display:flex; gap:14px; flex-wrap:wrap; font-size:.76rem; color:var(--ink); margin-bottom:.4rem; } .why-key span::before { content:""; display:inline-block; width:12px; height:12px; border-radius:3px; background:var(--k); margin-right:5px; vertical-align:-1px; }
-  #suggest .sugtop { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:flex-start; } #suggest .sugname { font-size:1.2rem; } #suggest ul { margin:.4rem 0 .6rem 1.1rem; padding:0; } #suggest li { margin:.2rem 0; font-size:.88rem; } #suggest .pc-head button { background:rgba(255,255,255,.15); color:#fff; }
+  :is(#suggest,#trade) .sugtop { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:flex-start; } :is(#suggest,#trade) .sugname { font-size:1.2rem; } :is(#suggest,#trade) ul { margin:.4rem 0 .6rem 1.1rem; padding:0; } :is(#suggest,#trade) li { margin:.2rem 0; font-size:.88rem; } :is(#suggest,#trade) .pc-head button { background:rgba(255,255,255,.15); color:#fff; }
   .search input { width:100%; padding:.55rem .85rem; border-radius:var(--r-md); box-shadow:var(--shadow-card); }
   #sresults { position:absolute; z-index:10; left:0; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-dropdown); max-height:320px; overflow:auto; }
   #sresults div { padding:.5rem .85rem; cursor:pointer; display:flex; justify-content:space-between; gap:12px; }
@@ -129,7 +129,7 @@
   .badge.b1 { background:var(--success); color:#fff; } .badge.b2 { background:#e0a800; color:#fff; }
   .badge.b3 { background:#b0bec5; color:#37474f; }
   .badge.dv { margin-left:0; background:#78909c; color:#fff; } .badge.dv.d0 { background:var(--accent); } .badge.dv.d1 { background:var(--brand); } .badge.dv.d2 { background:#2f5f8f; } .badge.dv.d3 { background:#4f84b3; } .badge.dv.d4 { background:#6f9fc4; } .badge.dv.d5 { background:#8aa0ad; } .badge.dv.d6 { background:#a5b0b8; }
-  #suggest .sugtop > div { flex:1 1 420px; min-width:0; }
+  :is(#suggest,#trade) .sugtop > div { flex:1 1 420px; min-width:0; }
   .badge.warnb { background:#ffe9b3; color:#6b4200; }
   .badge.bl { background:var(--error); color:#fff; } .badge.bu { background:#78909c; color:#fff; }
   .legend { font-size:.8rem; color:var(--mute); }
@@ -148,6 +148,9 @@
   .draftbox { margin:.4rem 0 .9rem; padding:.6rem .8rem; background:var(--surface-alt); border:1px solid var(--line-light); border-radius:var(--r-md); display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
 
   @media print { #drop, details, .controls, #status, .search { display:none; } body { background:#fff; } }
+  #trade { margin-bottom:0; } #trade .swap { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin:.6rem 0; } #trade .side { display:flex; flex-direction:column; gap:2px; border:1px solid rgba(128,128,128,.35); border-radius:8px; padding:8px 14px; min-width:180px; } #trade .arrows { font-size:1.8rem; color:var(--accent); }
+  #trade .odds { position:relative; height:1.4rem; border-radius:999px; background:rgba(128,128,128,.18); overflow:hidden; max-width:420px; } #trade .odds span { position:absolute; inset:0 auto 0 0; background:var(--accent); opacity:.35; } #trade .odds b { position:relative; display:block; text-align:center; font-size:.8rem; line-height:1.4rem; }
+  #trade .pitch { margin:.4rem 0 .8rem; padding:8px 12px; border:1px dashed rgba(128,128,128,.6); border-radius:8px; font-size:.85rem; } #trade tr.alt { cursor:pointer; } #trade .trade-done { margin:.4rem 0; font-weight:600; }
 </style>
 </head>
 <body>
@@ -216,9 +219,11 @@
     <button id="sugPref" class="primary" title="Best next pick for the selected team: counts who it has, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or no preference).">Suggest a player</button>
     <button id="sugAny" title="Same, but ignores which positions players list: it picks purely on how well they would fill your needs at any position.">Suggest (ignore preferences)</button>
     <button id="resetDraft" title="Clear every drafted player so a new draft can start.">Reset draft</button>
+    <button id="sugTrade" class="primary" title="Swaps with other teams in the division that would improve the selected team.">Suggest a trade</button>
   </div>
   <div id="clock" class="clock"></div>
   <div id="suggest"></div>
+  <div id="trade"></div>
   <div id="roster"></div>
   <div id="playerCard"></div>
 
@@ -951,6 +956,7 @@ const REASON_KEY = `<div class="why-key"><span class="good">in favour</span><spa
 const openAlts = new Set();     // next-best players whose explanation is open
 function renderSuggest() {
   renderClock();
+  renderTrade();
   const box = $("suggest");
   if (!suggestMode) { box.innerHTML = ""; return; }
   if (!calc || !players.length) { box.innerHTML = `<section class="card"><div class="tag">Load a spreadsheet first.</div></section>`; return; }
@@ -1209,6 +1215,181 @@ $("suggest").addEventListener("click", e => {
   const r = suggest(suggestMode).rows.find(x => x.c === p && x.pos === b.dataset.pos);
   if (r && r.open > 0 && !r.full) r.shift.forEach(([mover, to]) => draftSource.set(mover.key, to));
   markDrafted(p, true, b.dataset.pos);
+});
+/* ---------- Trade ideas ---------- */
+// Looks for one-for-one and two-for-two swaps with the other teams in the division. A team is worth its best possible
+// starting lineup (scaled position scores) plus a quarter of its overall ratings, so both sides can come out ahead.
+let tradeOpen = false, tradeShown = 0, tradeUndo = null, tradeDone = "";
+const FIT = { 1: 1, 2: .93, 3: .88 };
+
+function tradeContext() {
+  const poss = Object.keys(matrix), acceptNP = $("acceptNoPref").checked;
+  const sc = {}; for (const q of poss) sc[q] = calc.view.map(v => score(v, matrix[q]));
+  const caps = poss.map(q => Math.min(4, needFor(q))), stride = [];
+  const size = caps.reduce((n, c, i) => { stride[i] = n; return n * (c + 1); }, 1);
+  const fits = new Map();
+  // Where a player may start, with how much of their score counts there (less out of their first choice).
+  const fitOf = p => {
+    if (fits.has(p.key)) return fits.get(p.key);
+    const set = roles.get(p.key); let out = [];
+    poss.forEach((q, i) => {
+      if (poss.includes(set)) { if (q === set) out.push([i, 1]); return; }
+      const l = prefLevel(p, q);
+      if (l && (l !== 3 || acceptNP)) out.push([i, FIT[l]]); else if (draftSource.get(p.key) === q) out.push([i, .93]);
+    });
+    if (!out.length) out = poss.map((q, i) => [i, .7]);
+    fits.set(p.key, out); return out;
+  };
+  const memo = new Map();
+  // Best lineup by trying every way of filling the spots. "seats" lists who starts where.
+  const lineup = (members, withSeats) => {
+    const id = withSeats ? null : members.map(p => p.idx).sort((a, b) => a - b).join(",");
+    if (id !== null && memo.has(id)) return memo.get(id);
+    let dp = new Array(size).fill(-1); dp[0] = 0; const back = [];
+    for (const p of members) {
+      const next = dp.slice(), from = withSeats ? new Array(size) : null;
+      for (let s = 0; s < size; s++) {
+        if (dp[s] < 0) continue;
+        for (const [i, f] of fitOf(p)) {
+          if (Math.floor(s / stride[i]) % (caps[i] + 1) >= caps[i]) continue;
+          const t = s + stride[i], v = dp[s] + sc[poss[i]][p.idx] * f;
+          if (v > next[t]) { next[t] = v; if (from) from[t] = [s, i]; }
+        }
+      }
+      dp = next; back.push(from);
+    }
+    let end = 0; for (let s = 1; s < size; s++) if (dp[s] > dp[end]) end = s;
+    const total = dp[end] + .25 * members.reduce((n, p) => n + (p.overall ?? 0), 0);
+    if (!withSeats) { memo.set(id, total); return total; }
+    const seats = new Map(); let s = end;
+    for (let j = members.length - 1; j >= 0; j--) { const step = back[j][s]; if (step) { seats.set(members[j], poss[step[1]]); s = step[0]; } }
+    return { total, seats };
+  };
+  return { poss, sc, lineup };
+}
+
+const tradeable = n => teamMembers(n).filter(p => !p.team && drafted.has(p.key) && pickTeam.get(p.key) === n);
+const bundles = (list, k) => k === 1 ? list.map(p => [p]) : list.flatMap((p, i) => list.slice(i + 1).map(q => [p, q]));
+const rated = list => list.reduce((n, p) => n + (p.overall ?? 0), 0);
+
+function findTrades() {
+  const team = viewTeam(), C = tradeContext();
+  const useCut = calc.useCut && players.some(p => isAvailable(p) && p.overall !== null && p.overall >= calc.cut);
+  const below = p => useCut && p.overall !== null && p.overall < calc.cut;
+  const belowCount = list => list.filter(p => drafted.has(p.key) && below(p)).length;
+  const all = [], heists = [];
+  const mine = teamMembers(team), myBase = C.lineup(mine), myBelow = belowCount(mine);
+  for (const other of draftOrder().filter(n => n !== team)) {
+    const theirs = teamMembers(other), base = C.lineup(theirs), theirBelow = belowCount(theirs);
+    for (const k of [1, 2]) for (const give of bundles(tradeable(team), k)) for (const get of bundles(tradeable(other), k)) {
+      const diff = rated(give) - rated(get);     // above zero: they receive the better-rated side
+      if (Math.abs(diff) > .6) continue;
+      const meAfter = mine.filter(p => !give.includes(p)).concat(get), themAfter = theirs.filter(p => !get.includes(p)).concat(give);
+      if (belowCount(meAfter) > Math.max(belowLimit(), myBelow) || belowCount(themAfter) > Math.max(belowLimit(), theirBelow)) continue;
+      const mineUp = C.lineup(meAfter) - myBase; if (mineUp <= .05) continue;
+      const theirUp = C.lineup(themAfter) - base;
+      const odds = Math.round(Math.min(97, Math.max(3, 50 + theirUp * 45 + diff * 40)));
+      const deal = { team, other, give, get, mineUp, theirUp, odds, score: mineUp * (.25 + odds / 100) - (k - 1) * .08, id: `${other}|${give.map(p => p.key)}|${get.map(p => p.key)}` };
+      (odds >= 35 ? all : heists).push(deal);
+    }
+  }
+  all.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  heists.sort((a, b) => b.mineUp - a.mineUp);
+  // Variety: the same player should not headline every idea.
+  const seen = new Map(), picks = [];
+  for (const d of all) {
+    const ps = d.give.concat(d.get);
+    if (ps.some(p => (seen.get(p.key) || 0) >= 2)) continue;
+    ps.forEach(p => seen.set(p.key, (seen.get(p.key) || 0) + 1));
+    picks.push(d); if (picks.length === 6) break;
+  }
+  if (heists.length) picks.push(Object.assign(heists[0], { heist: true }));
+  return { team, C, picks, below };
+}
+
+const verdict = d => d.heist ? "Highway robbery" : d.odds >= 70 ? "Handshake deal" : d.odds >= 50 ? "Worth a text" : "Long shot";
+const tname = p => `<a class="pname" data-i="${p.idx}">${esc(p.name)}</a>`;
+const andList = list => list.map(p => p.name).join(" and ");
+
+function tradeReasons(d, T) {
+  const L = [], add = (kind, text) => L.push(`<li class="${kind}">${text}</li>`);
+  const mine = teamMembers(d.team), after = mine.filter(p => !d.give.includes(p)).concat(d.get);
+  const was = T.C.lineup(mine, true).seats, now = T.C.lineup(after, true).seats;
+  add("good", `Your best lineup gets <b>${d.mineUp.toFixed(2)}</b> stronger.`);
+  const moved = [...now].filter(([p, q]) => !d.get.includes(p) && was.has(p) && was.get(p) !== q);
+  if (moved.length) add("warn", `To make it work: <b>${moved.map(([p, q]) => `${esc(p.name)} shifts to ${esc(q)}`).join(", ")}</b>.`);
+  for (const q of T.C.poss) {
+    const at = seats => [...seats].filter(([, s]) => s === q).map(([p]) => p);
+    const a = at(was), b = at(now), sum = list => list.reduce((n, p) => n + T.C.sc[q][p.idx], 0), change = sum(b) - sum(a);
+    if (Math.abs(change) >= .05) add(change > 0 ? "good" : "warn", `${esc(q)}: ${esc(andList(a) || "nobody")} (${sum(a).toFixed(2)}) &rarr; ${esc(andList(b) || "nobody")} (${sum(b).toFixed(2)}).`);
+  }
+  add(d.theirUp > 0 ? "good" : "bad", d.theirUp > 0 ? `${esc(d.other)} gets better too (+${d.theirUp.toFixed(2)}), so you can sell it with a straight face.`
+    : `${esc(d.other)} gets worse (${d.theirUp.toFixed(2)}). Bring snacks. Maybe a lot of snacks.`);
+  const lows = d.get.filter(T.below);
+  if (lows.length) add("bad", `Below the line coming your way: ${esc(andList(lows))}.`);
+  add("info", `Overall ratings: you send ${d.give.map(p => `${esc(p.name)} (${fmt(p.overall)})`).join(", ")}; you get ${d.get.map(p => `${esc(p.name)} (${fmt(p.overall)})`).join(", ")}.`);
+  return L.join("");
+}
+
+const pitch = d => `Hey ${d.other}! Trade idea: you get ${andList(d.give)}, ${d.team} gets ${andList(d.get)}. ${d.theirUp > 0 ? "Honestly, it makes us both better." : "Trust me. (Please do not check the numbers.)"}`;
+
+function renderTrade() {
+  const box = $("trade");
+  if (!tradeOpen) { box.innerHTML = ""; return; }
+  const head = title => `<div class="pc-head"><h2>${title}</h2><button id="tradeClose">Close</button></div>`;
+  const wrap = (title, body) => { box.innerHTML = `<section class="card">${head(title)}${tradeDone ? `<div class="tag trade-done">${esc(tradeDone)} ${tradeUndo ? `<button id="tradeUndo">Undo that trade</button>` : ""}</div>` : ""}${body}</section>`; };
+  if (!calc || !players.length) return wrap("Suggested trade", `<div class="tag">Load a spreadsheet first.</div>`);
+  const team = viewTeam();
+  if (!team || !tradeable(team).length) return wrap("Suggested trade", `<div class="tag">${team ? `<b>${esc(team)}</b> has no drafted players to trade yet.` : "Pick a team first."} Draft a few, then come back and cause some trouble.</div>`);
+  const T = findTrades();
+  if (!T.picks.length) return wrap("Suggested trade", `<div class="tag">No swap makes <b>${esc(team)}</b> better right now. Either you drafted like a genius or everyone else is out of players.</div>`);
+  tradeShown = Math.min(tradeShown, T.picks.length - 1);
+  const d = T.picks[tradeShown];
+  const side = (label, list) => `<div class="side"><span class="raw">${label}</span>${list.map(p => `<b>${tname(p)}</b>`).join("")}</div>`;
+  const rows = T.picks.map((x, i) => i === tradeShown ? "" : `<tr class="alt" data-t="${i}" title="Click to look at this one"><td>${verdict(x)}</td><td>${esc(x.other)}</td><td>${x.give.map(p => esc(p.name)).join("<br>")}</td><td>${x.get.map(p => esc(p.name)).join("<br>")}</td><td class="num">+${x.mineUp.toFixed(2)}</td><td class="num">${x.theirUp > 0 ? "+" : ""}${x.theirUp.toFixed(2)}</td><td class="num">${x.odds}%</td></tr>`).join("");
+  wrap(`Suggested trade for ${esc(team)}`, `
+    <div class="sugtop"><div><div class="sugname"><span class="badge ${d.heist ? "bl" : "warnb"}">${verdict(d)}</span> with <b>${esc(d.other)}</b></div>
+      <div class="swap">${side(`${esc(team)} sends`, d.give)}<span class="arrows">&#8646;</span>${side(`${esc(d.other)} sends`, d.get)}</div>
+      <div class="odds" title="A rough guess from how much their lineup and ratings change"><span style="width:${d.odds}%"></span><b>${d.odds}% chance they say yes</b></div>
+      <ul>${tradeReasons(d, T)}</ul>${REASON_KEY}
+      <div class="pitch"><span id="pitchText">${esc(pitch(d))}</span> <button id="tradeCopy">Copy the pitch</button></div></div>
+      <button class="primary" id="tradeGo">Make this trade</button></div>
+    ${rows ? `<div class="tablewrap"><table><tr><th>Other ideas</th><th>With</th><th>You send</th><th>You get</th><th class="num">You</th><th class="num">Them</th><th class="num">Odds</th></tr>${rows}</table></div>` : ""}`);
+}
+
+function makeTrade(d, T) {
+  if (!confirm(`Trade ${andList(d.give)} to ${d.other} for ${andList(d.get)}?`)) return;
+  const sides = [[d.team, d.get, d.give], [d.other, d.give, d.get]].map(([n, come, go]) => teamMembers(n).filter(p => !go.includes(p)).concat(come));
+  const touched = sides.flat().map(p => p.key);
+  const undo = { pick: d.give.concat(d.get).map(p => [p.key, pickTeam.get(p.key)]), src: touched.map(k => [k, draftSource.get(k)]) };
+  // Everyone who starts is listed at the spot the new lineup gives them.
+  const seats = sides.map(list => T.C.lineup(list, true).seats);
+  d.give.forEach(p => pickTeam.set(p.key, d.other)); d.get.forEach(p => pickTeam.set(p.key, d.team));
+  seats.forEach(m => m.forEach((q, p) => { if (!roles.has(p.key) && drafted.has(p.key)) draftSource.set(p.key, q); }));
+  undo.after = d.give.concat(d.get).map(p => [p.key, pickTeam.get(p.key)]);
+  tradeUndo = undo; tradeDone = `Done: ${andList(d.get)} joined ${d.team}, ${andList(d.give)} went to ${d.other}.`; tradeShown = 0;
+  saveDrafted(); renderResults();
+}
+
+function undoTrade() {
+  const u = tradeUndo; tradeUndo = null;
+  if (u && u.after.every(([k, n]) => pickTeam.get(k) === n)) {
+    u.pick.forEach(([k, n]) => pickTeam.set(k, n));
+    u.src.forEach(([k, q]) => q === undefined ? draftSource.delete(k) : draftSource.set(k, q));
+    tradeDone = "Trade undone. We never speak of it again.";
+    saveDrafted();
+  } else tradeDone = "Those players have moved since, so that trade can't be undone.";
+  renderResults();
+}
+
+$("sugTrade").addEventListener("click", () => { tradeOpen = true; tradeShown = 0; tradeDone = ""; renderTrade(); $("trade").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+$("trade").addEventListener("click", e => {
+  if (e.target.id === "tradeClose") { tradeOpen = false; renderTrade(); return; }
+  if (e.target.id === "tradeUndo") { undoTrade(); return; }
+  if (e.target.id === "tradeCopy") { const b = e.target; navigator.clipboard?.writeText($("pitchText").textContent).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Select the text to copy"; }); return; }
+  if (e.target.id === "tradeGo") { const T = findTrades(); if (T.picks[tradeShown]) makeTrade(T.picks[tradeShown], T); return; }
+  const a = e.target.closest("a.pname"); if (a) { selectPlayer(+a.dataset.i); return; }
+  const row = e.target.closest("tr.alt"); if (row) { tradeShown = +row.dataset.t; renderTrade(); }
 });
 matrixSource = matrixSourceInit;
 renderMatrix();
