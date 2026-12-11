@@ -202,8 +202,8 @@
     <fieldset class="group">
       <legend>Lists</legend>
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
-      <label title="If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
-      <label title="When on, each position list only shows players who list that position (primary, secondary, or no preference if accepted below). Players who do not are left out, however well they score."><input id="onlyPref" type="checkbox"> Hide non-preferred positions</label>
+      <label id="minPrefRow" title="Only used when Hide non-preferred positions is off. If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <label title="When on, each position list only shows players who list that position (primary, secondary, or no preference if accepted below). Players who do not are left out, however well they score."><input id="onlyPref" type="checkbox" checked> Hide non-preferred positions</label>
       <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept no preference as a position</label>
     </fieldset>
     <fieldset class="group">
@@ -500,7 +500,8 @@ const rankCmp = (a, b) => Math.abs(b.s - a.s) > EPS ? b.s - a.s : Math.abs(b.raw
 function renderResults() {
   const n = Math.max(1, parseInt($("topN").value, 10) || 10);
   const showSk = $("showSkills").checked, showPrim = $("showPrimary").checked, hl = $("highlight").checked;
-  const el = $("results"), minPref = Math.max(0, parseInt($("minPref").value, 10) || 0);
+  const el = $("results"), onlyPrefOn = $("onlyPref").checked, minPref = onlyPrefOn ? 0 : Math.max(0, parseInt($("minPref").value, 10) || 0);
+  $("minPrefRow").style.display = onlyPrefOn ? "none" : "";   // the minimum only matters when non-preferred players are shown
   if (!players.length) { el.innerHTML = ""; $("normNote").textContent = ""; calc = null; renderCard(); renderRoster(); renderSuggest(); return; }
   const cut = cutOf(divNamed(activeDivision())), useCut = !isNaN(cut);
   const target = parseFloat($("normTo").value), on = $("normOn").checked && target > 0;
