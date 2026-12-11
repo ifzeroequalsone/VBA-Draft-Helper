@@ -155,8 +155,8 @@
   #suggest .sugside { display:flex; flex-direction:column; align-items:flex-end; gap:.6rem; } #suggest tr.altwhy img.photo { float:right; margin:0 0 .6rem 1rem; }
   .photonote { align-self:center; font-size:.8rem; font-weight:600; padding:3px 10px; border-radius:999px; background:#d3f2dc; color:#14532d; } .photonote.warn { background:#ffe9b3; color:#7a4a00; } .photonote.bad { background:#fbd0d6; color:#8f0b20; }
   .stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.6rem; margin:.4rem 0 1rem; } .stat { border:1px solid rgba(128,128,128,.35); border-radius:8px; padding:.55rem .8rem; display:flex; flex-direction:column; gap:2px; } .stat b { font-size:1.15rem; line-height:1.25; }
-  .meter { height:.5rem; border-radius:999px; background:rgba(128,128,128,.2); overflow:hidden; margin-top:4px; } .meter span { display:block; height:100%; background:var(--accent); }
-  .statshead { margin:.8rem 0 .2rem; font-size:.95rem; color:var(--brand); } .strip { display:flex; gap:.5rem; flex-wrap:wrap; margin:.4rem 0; } .strip img.photo { width:72px; height:90px; } .awards { margin:0 0 .8rem 1.1rem; padding:0; font-size:.88rem; }
+ 
+  .strip { display:flex; gap:.5rem; flex-wrap:wrap; margin:.4rem 0; } .strip img.photo { width:72px; height:90px; }
 </style>
 </head>
 <body>
@@ -1017,14 +1017,9 @@ const teamSize = () => Object.keys(matrix).reduce((n, q) => n + needFor(q), 0);
 const teamComplete = team => !!team && teamSize() > 0 && teamMembers(team).length >= teamSize();
 const inchesOf = h => { const m = String(h || "").match(/(\d)'\s*(\d{1,2})/); return m ? +m[1] * 12 + +m[2] : null; };
 const feetIn = n => { const v = Math.round(n * 10) / 10, ft = Math.floor(v / 12); return `${ft}'${Math.round((v - ft * 12) * 10) / 10}"`; };
-// The same team always gets the same made-up numbers.
-function seeded(text) {
-  let h = 1779033703 ^ text.length; for (const c of text) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; }
-  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-}
 
 function teamStatsCard(team) {
-  const members = teamMembers(team), order = draftOrder(), rnd = seeded(team + "|" + members.map(p => p.key).sort().join(","));
+  const members = teamMembers(team), order = draftOrder();
   const avg = list => { const v = list.filter(x => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const mean = avgRating => avgRating === null ? "&ndash;" : avgRating.toFixed(2);
   const ratings = members.map(p => p.overall), average = avg(ratings);
@@ -1034,21 +1029,12 @@ function teamStatsCard(team) {
   const tallest = shown.slice().sort((a, b) => inchesOf(b.height) - inchesOf(a.height))[0];
   const best = members.slice().sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0))[0];
   const cut = calc && calc.useCut ? members.filter(p => p.overall !== null && p.overall < calc.cut).length : null;
-  const pick = list => list[Math.floor(rnd() * list.length)], between = (lo, hi) => Math.round(lo + rnd() * (hi - lo));
-  const chem = Math.min(99, between(58, 99) + (place <= 2 ? 3 : 0)), wins = Math.max(2, Math.min(10, 11 - place - between(0, 3)));
-  const weight = k => k * k, odds = Math.max(1, Math.round(100 * weight(Math.max(1, order.length - place + 1)) / Math.max(1, Array.from({ length: order.length }, (_, i) => weight(i + 1)).reduce((a, b) => a + b, 0))) + between(-2, 2));
-  const mascot = `${pick(["Spiking", "Diving", "Fearless", "Caffeinated", "Unstoppable", "Sneaky", "Majestic"])} ${pick(["Capybaras", "Flamingos", "Narwhals", "Otters", "Llamas", "Raccoons", "Penguins"])}`;
-  const anthem = pick(["a very loud playlist nobody agreed on", "one song on repeat", "whatever the loudest person queues up", "the Rocky theme, always the Rocky theme"]);
-  const left = members.slice(); const take = () => left.length ? left.splice(Math.floor(rnd() * left.length), 1)[0] : null;
-  const awards = ["Most likely to bring the snacks", "Most likely to start the group chat", "Most likely to celebrate every point like match point", "Most likely to ask what the score is"]
-    .map(t => { const p = take(); return p ? `<li><b>${t}:</b> ${esc(p.name)}</li>` : ""; }).join("");
   const tile = (label, value, note = "") => `<div class="stat"><span class="raw">${label}</span><b>${value}</b>${note ? `<span class="raw">${note}</span>` : ""}</div>`;
   const faces = members.map(p => photoTag(p)).join("");
   const total = ratings.reduce((a, b) => a + (b ?? 0), 0), inches = heights.reduce((a, b) => a + (b ?? 0), 0);
   return `<section class="card"><div class="pc-head"><h2>${esc(team)}: roster complete</h2><button id="sugClose">Close</button></div>
     <div class="tag" style="margin:.4rem 0">All ${members.length} spots are filled, so there is nothing left to recommend. Here is how the team looks.</div>
     ${faces ? `<div class="strip">${faces}</div>` : ""}
-    <h3 class="statshead">The real numbers</h3>
     <div class="stats">
       ${tile("Average rating", mean(average), `#${place} of ${order.length} in ${esc(divisionOf(team))}`)}
       ${tile("Combined rating", total.toFixed(2))}
@@ -1057,19 +1043,7 @@ function teamStatsCard(team) {
       ${tile("Average height", heights.some(h => h !== null) ? feetIn(inches / heights.filter(h => h !== null).length) : "&ndash;", inches ? `${Math.floor(inches / 12)} ft ${inches % 12} in stacked up` : "")}
       ${cut === null ? "" : tile("Below the line", String(cut), cut === 1 ? "player" : "players")}
     </div>
-    <h3 class="statshead">The completely made-up numbers</h3>
-    <div class="stats">
-      <div class="stat"><span class="raw">Team chemistry</span><b>${chem}%</b><div class="meter"><span style="width:${chem}%"></span></div></div>
-      ${tile("Predicted record", `${wins}-${11 - wins}`, "trust us")}
-      ${tile("Odds of winning the division", `${odds}%`, "give or take")}
-      ${tile("High-fives per set", String(between(14, 63)))}
-      ${tile("Group chat messages a day", String(between(40, 420)), "70% of them are memes")}
-      ${tile("Snacks per match", String(between(3, 19)), "none of them healthy")}
-      ${tile("Suggested mascot", mascot)}
-      ${tile("Team anthem", anthem)}
-    </div>
-    <ul class="awards">${awards}</ul>
-    <div class="raw">The real numbers come from the sheet. The rest is invented for fun and changes with the roster.</div></section>`;
+  </section>`;
 }
 
 const openAlts = new Set();     // next-best players whose explanation is open
