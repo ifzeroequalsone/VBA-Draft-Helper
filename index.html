@@ -203,6 +203,7 @@
       <legend>Lists</legend>
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
       <label title="If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <label title="When on, each position list only shows players who list that position (primary, secondary, or no preference if accepted below). Players who do not are left out, however well they score."><input id="onlyPref" type="checkbox"> Hide non-preferred positions</label>
       <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept no preference as a position</label>
     </fieldset>
     <fieldset class="group">
@@ -528,10 +529,11 @@ function renderResults() {
     // The visible list is the top N of whoever is still available.
     // With "Show players below the line" off, players under the cut-off are skipped too (they keep their true rank).
     const hideBelow = useCut && !$("showBelow").checked;
-    const all = everyone.filter(r => isAvailable(r.p) && !(hideBelow && r.p.overall !== null && r.p.overall < cut));
+    const acceptNP = $("acceptNoPref").checked, counts = r => { const l = prefLevel(r.p, pos); return l && (l !== 3 || acceptNP); };
+    const onlyPref = $("onlyPref").checked;
+    const all = everyone.filter(r => isAvailable(r.p) && !(hideBelow && r.p.overall !== null && r.p.overall < cut) && (!onlyPref || counts(r)));
     const ranked = all.slice(0, n);
     // Fewer than minPref players in the top N list this position? Add the next best-rated available ones who do, at the bottom.
-    const acceptNP = $("acceptNoPref").checked, counts = r => { const l = prefLevel(r.p, pos); return l && (l !== 3 || acceptNP); };
     const have = ranked.filter(counts).length;
     const extras = have < minPref ? all.slice(n).filter(counts).slice(0, minPref - have) : [];
     const rows = [...ranked, ...extras];
@@ -1166,7 +1168,7 @@ function findPlayer(text) {
   return i < 0 ? null : i;
 }
 /* ---------- Export / import ---------- */
-const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "acceptNoPref", "showBelow", "showSkills", "showPrimary", "highlight"], FIELDS = ["normTo", "normRef", "topN", "minPref"];
+const FILE_KIND = "vb-draft-helper", CHECKS = ["normOn", "normCap", "divTags", "acceptNoPref", "showBelow", "showSkills", "showPrimary", "highlight", "onlyPref"], FIELDS = ["normTo", "normRef", "topN", "minPref"];
 // Only what the app uses is written out: other columns of the sheet (phone numbers and so on) are never included.
 function draftSnapshot() {
   return { kind: FILE_KIND, version: 1, saved: new Date().toISOString(),
@@ -1238,7 +1240,7 @@ $("divTags").addEventListener("change", () => { try { localStorage.setItem(DIV_K
 const SHOWBELOW_KEY = "vb-show-below-v1";
 try { if (localStorage.getItem(SHOWBELOW_KEY) === "0") $("showBelow").checked = false; } catch (e) {}
 $("showBelow").addEventListener("change", () => { try { localStorage.setItem(SHOWBELOW_KEY, $("showBelow").checked ? "1" : "0"); } catch (e) {} });
-["topN","minPref","divTags","acceptNoPref","showBelow","showSkills","showPrimary","highlight","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
+["topN","minPref","onlyPref","divTags","acceptNoPref","showBelow","showSkills","showPrimary","highlight","normOn","normTo","normRef","normCap"].forEach(id => $(id).addEventListener("input", renderResults));
 
 let matches = [], act = -1;
 function showMatches() {
