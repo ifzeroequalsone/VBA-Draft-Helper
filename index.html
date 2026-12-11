@@ -61,7 +61,7 @@
   .group legend { float:left; width:100%; padding:0; margin:0 0 .1rem; font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--accent); }
   .group legend + * { clear:both; }
   .controls label { color:var(--brand); font-size:.85rem; font-weight:600; display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
-  .controls input[type=number] { width:62px; }
+  .controls input[type=number] { width:62px; } #normTo { width:50px; padding-inline:.4rem; }
 
   /* Search */
   .search { margin:1rem 0; position:relative; max-width:440px; }
@@ -82,7 +82,7 @@
   #results { display:grid; grid-template-columns:repeat(auto-fill,minmax(430px,1fr)); gap:1.1rem; margin-top:1rem; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); box-shadow:var(--shadow-card); padding:1rem 1.25rem .4rem; overflow:hidden; margin-bottom:1.1rem; }
   #results .card { margin-bottom:0; }
-  #results .card.allcard { display:flex; flex-direction:column; } .allcard .scroller { flex:1 1 0; height:0; min-height:640px; overflow:auto; overscroll-behavior:contain; margin:0 -1.25rem; } #results .allcard .scroller table { margin:0; width:100%; } .allcard thead th { position:sticky; top:0; z-index:1; background:var(--brand); } #teamview .pc-head h2 { color:#fff; }
+  #results .card.allcard { display:flex; flex-direction:column; grid-column:1 / -1; } .allcard .scroller { flex:1 1 0; height:0; min-height:640px; overflow:auto; overscroll-behavior:contain; margin:0 -1.25rem; } #results .allcard .scroller table { margin:0; width:100%; } .allcard thead th { position:sticky; top:0; z-index:1; background:var(--brand); } #teamview .pc-head h2 { color:#fff; }
   .card h2 { margin:0 0 .15rem; font-size:1.15rem; font-weight:800; color:var(--brand); }
   .card .formula { color:var(--mute); font-size:.78rem; margin-bottom:.7rem; }
   .card table { margin:0 -1.25rem; width:calc(100% + 2.5rem); }
@@ -120,7 +120,7 @@
   tr.pref-1 td { background:var(--success-bg); } tr.pref-2 td { background:#fff8e1; }
   td.p1 { background:var(--success-bg); } td.p2 { background:#fff8e1; }
   /* Team picks: players below the cut-off get a red row (preferred-position cells keep their green/amber) */
-  #roster tr.belowrow td { background:#fbdada; } #roster tr.belowrow td.p1 { background:var(--success-bg); } #roster tr.belowrow td.p2 { background:#fff8e1; }
+  #roster tr.belowrow td, .allcard tr.belowrow td { background:#fbdada; } #roster tr.belowrow td.p1, .allcard tr.belowrow td.p1 { background:var(--success-bg); } #roster tr.belowrow td.p2, .allcard tr.belowrow td.p2 { background:#fff8e1; }
   /* red outline drawn inside the cell so flagged rows keep the same height */  tr.below td { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error); }  tr.below td:first-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset 2px 0 0 var(--error); }  tr.below td:last-child { box-shadow:inset 0 2px 0 var(--error), inset 0 -2px 0 var(--error), inset -2px 0 0 var(--error); }
   tr.gap td { font-size:.75rem; color:var(--mute); border-bottom:none; padding-top:.8rem; font-style:italic; background:#fff; }
 
@@ -403,7 +403,7 @@ function parsePlayers(rows) {
     const team = teamCol >= 0 ? String(r[teamCol] ?? "").trim() : "";
     const id = idCol >= 0 ? String(r[idCol] ?? "").trim() : "";
     if (ticked(r, cutCol) && ratingCol >= 0 && num(r[ratingCol]) !== null) marks.push(num(r[ratingCol]));
-    out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, division: divCol >= 0 ? String(r[divCol] ?? "").trim() : "", sheetTeam: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: primCol >= 0 ? String(r[primCol] ?? "").trim() : "", secondary: secCol >= 0 ? String(r[secCol] ?? "").trim() : "" });
+    out.push({ name, key: id || name, team: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, division: divCol >= 0 ? String(r[divCol] ?? "").trim() : "", sheetTeam: /^(|none|n\/a|na|-|no team|free agent)$/i.test(team) ? "" : team, skills, overall: ratingCol >= 0 ? num(r[ratingCol]) : null, height: heightCol >= 0 ? fmtHeight(r[heightCol]) : "", primary: (primCol >= 0 ? String(r[primCol] ?? "").trim() : "") || "No Preference", secondary: (secCol >= 0 ? String(r[secCol] ?? "").trim() : "") || "No Preference" });   // blank means no preference
     const p = out[out.length - 1];
     p.captain = ticked(r, capCol);
     p.photo = photoCol >= 0 ? photoUrl(r[photoCol]) : "";
@@ -469,6 +469,9 @@ function renderMatrix() {
 
 // "Outside Hitter" / "Outside" / "Middle Blocker" / "Middle" all compare equal; "No Preference" matches nothing.
 const posKey = s => norm(s).replace(/\b(hitter|blocker)\b/g, "").replace(/\s+/g, " ").trim();
+// Short names for tight spots (tables, team cards); sentences keep the full names.
+const POS_SHORT = { middle: "MB", libero: "Lib", opposite: "Oppo", outside: "OH" };
+const abbrPos = s => String(s ?? "").split(" / ").map(x => POS_SHORT[posKey(x)] || x).join(" / ");
 // 1 = primary, 2 = secondary, 3 = no preference (primary is "No Preference": happy to play anywhere), 0 = neither.
 const isNoPref = s => /^(no preference|none|any|anywhere)$/.test(norm(s));
 function prefLevel(p, pos) { const k = posKey(pos); return !k ? 0 : posKey(p.primary) === k ? 1 : posKey(p.secondary) === k ? 2 : isNoPref(p.primary) ? 3 : 0; }
@@ -516,10 +519,12 @@ function renderResults() {
   const cappedTxt = SKILLS.filter(s => capped[s]).map(s => `${s} ${capped[s]}`).join(", ");
   $("normNote").textContent = on ? "(capped above the reference: " + (cappedTxt || "none") + ")" : "";
   const kept = el.querySelector(".scroller")?.scrollTop || 0;   // stay where you were in the Overall card
+  const posStanding = {};
   el.innerHTML = Object.keys(matrix).map(pos => {
     const w = matrix[pos];
     // Ranks always count everyone, so drafted / on-a-team players keep their place in the rankings.
     const everyone = view.map((p, i) => ({ p, name: p.name, s: score(p, w), raw: score(players[i], w) })).sort(rankCmp).map((r, i) => ({ ...r, rank: i + 1 }));
+    posStanding[pos] = new Map(everyone.map(r => [r.p.idx, { rank: r.rank, s: r.s }]));
     // The visible list is the top N of whoever is still available.
     // With "Show players below the line" off, players under the cut-off are skipped too (they keep their true rank).
     const hideBelow = useCut && !$("showBelow").checked;
@@ -534,11 +539,11 @@ function renderResults() {
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
     const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${oRank(players[r.p.idx])}</td>
-      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
+      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(abbrPos(r.p.primary))}${r.p.secondary ? " / " + esc(abbrPos(r.p.secondary)) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${scoreTag(r.s)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
     return `<section class="card"><h2>${esc(pos)}</h2><div class="formula">${esc(formula)}</div><table>${head}${body}</table></section>`;
-  }).join("") + overallCard(view, n, showSk, useCut, cut);
+  }).join("") + overallCard(view, n, showSk, useCut, cut, posStanding);
   const box = el.querySelector(".scroller");
   if (box) { box.scrollTop = kept; fillOverall(box); }
 renderCard();
@@ -557,22 +562,30 @@ function fillOverall(box) {
     overallShown += next.length;
   }
 }
-function overallCard(view, n, showSk, useCut, cut) {
+function overallCard(view, n, showSk, useCut, cut, posStanding) {
   if (players.every(p => p.overall === null)) return "";
+  const poss = Object.keys(matrix);
   const ordered = players.map(p => ({ p, v: view[p.idx] })).sort((a, b) => (b.p.overall ?? -Infinity) - (a.p.overall ?? -Infinity) || a.p.name.localeCompare(b.p.name)).map((r, i) => ({ ...r, rank: i + 1 }));
   const hideBelow = useCut && !$("showBelow").checked;
   const rows = ordered.filter(r => isAvailable(r.p) && r.p.overall !== null && !(hideBelow && r.p.overall < cut));
-  const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Rating</th></tr>`;
+  const head = `<tr><th></th><th>Player</th><th class="num">Overall</th><th class="num">Height</th>${SKILLS.map(s => `<th class="num">${s.slice(0, 3)}</th>`).join("")}${poss.map(pos => `<th class="num" title="${esc(pos)}: rank and scaled score">${esc(abbrPos(pos))}</th>`).join("")}<th>Best fit</th></tr>`;
   overallRows = rows;
-  overallRow = r => { const below = useCut && r.p.overall < cut; return `<tr class="${below ? "below" : ""}"><td class="rank">${oRank(players[r.p.idx])}</td>
-      <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${below ? `<span class="badge bl">Below the line</span>` : ""}${$("showPrimary").checked && r.p.primary ? `<div class="tag">${esc(r.p.primary)}${r.p.secondary ? " / " + esc(r.p.secondary) : ""}</div>` : ""}</td>
-      ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.v.skills[s])}</td>`).join("") : ""}
-      <td class="num score">${fmt(r.p.overall)}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; };
+  overallRow = r => {
+    const p = r.p, below = useCut && p.overall < cut;
+    const st = poss.map(pos => ({ pos, ...(posStanding[pos]?.get(p.idx) || { rank: Infinity, s: 0 }) }));
+    const best = st.reduce((a, b) => (b.rank < a.rank ? b : a));
+    return `<tr class="${below ? "belowrow" : ""}"><td class="rank">${oRank(p)}</td>
+      <td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a>${below ? `<span class="badge bl">Below the line</span>` : ""}</td>
+      <td class="num score">${fmt(p.overall)}</td>
+      <td class="num">${p.height ? esc(p.height) : "&ndash;"}</td>
+      ${SKILLS.map(s => `<td class="num">${fmt(r.v.skills[s])}</td>`).join("")}
+      ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${scoreTag(x.s)}</span></td>`).join("")}
+      <td title="${esc(best.pos)}">${esc(abbrPos(best.pos))} <span class="raw">#${best.rank}</span></td></tr>`;
+  };
   overallShown = Math.min(rows.length, Math.max(n, overallShown));
   const body = rows.slice(0, overallShown).map(overallRow).join("");
-  return `<section class="card allcard"><h2>Overall</h2><div class="formula">Rating from the sheet, no position weighting &middot; scroll for more</div><div class="scroller"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></section>`;
+  return `<section class="card allcard"><h2>Overall</h2><div class="formula">The sheet's overall rating, then skills and each position's rank and scaled score, laid out like a team's picks (green = primary, amber = secondary) &middot; scroll for more</div><div class="scroller"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></section>`;
 }
-
 function setStatus(msg, cls = "") { const s = $("status"); s.textContent = msg; s.className = cls; }
 
 /* ---------- Loading files ---------- */
@@ -773,7 +786,7 @@ function renderRoster() {
     standing[pos] = new Map(list.map((r, j) => [r.i, { rank: j + 1, s: r.s }]));
   }
   const short = s => s.slice(0, 3);
-  const head = `<tr><th></th><th>Player</th><th>Role</th><th class="num">Overall</th><th class="num">Height</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num">${esc(pos)}</th>`).join("")}<th>Best fit</th></tr>`;
+  const head = `<tr><th></th><th>Player</th><th>Role</th><th class="num">Overall</th><th class="num">Height</th>${SKILLS.map(s => `<th class="num">${short(s)}</th>`).join("")}${poss.map(pos => `<th class="num" title="${esc(pos)}">${esc(abbrPos(pos))}</th>`).join("")}<th>Best fit</th></tr>`;
   const rows = picks.map((p, i) => {
     const v = calc.view[p.idx];
     const st = poss.map(pos => ({ pos, ...standing[pos].get(p.idx) }));
@@ -781,12 +794,12 @@ function renderRoster() {
     const orank = p.overall === null ? "" : ` <span class="raw">#${1 + players.filter(q => q.overall !== null && q.overall > p.overall).length}</span>`;
     const below = calc.useCut && p.overall !== null && p.overall < calc.cut;
     return `<tr class="${below ? "belowrow" : ""}"><td class="rank">${i + 1}</td><td><a class="pname" data-i="${p.idx}" title="Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(p.name)}</a></td>
-      <td><select class="role" data-key="${esc(p.key)}"><option value="">–</option>${poss.map(pos => `<option value="${esc(pos)}"${pos === roleOf(p.key) ? " selected" : ""}>${esc(pos)}</option>`).join("")}</select></td>
+      <td><select class="role" data-key="${esc(p.key)}"><option value="">–</option>${poss.map(pos => `<option value="${esc(pos)}"${pos === roleOf(p.key) ? " selected" : ""}>${esc(abbrPos(pos))}</option>`).join("")}</select></td>
       <td class="num">${p.overall === null ? "–" : fmt(p.overall)}${orank}</td>
       <td class="num">${p.height ? esc(p.height) : "–"}</td>
       ${SKILLS.map(s => `<td class="num">${fmt(v.skills[s])}</td>`).join("")}
       ${st.map(x => `<td class="num${prefLevel(p, x.pos) ? " p" + prefLevel(p, x.pos) : ""}"><b>#${x.rank}</b> <span class="raw">${scoreTag(x.s)}</span></td>`).join("")}
-      <td>${esc(best.pos)} <span class="raw">#${best.rank}</span></td></tr>`;
+      <td title="${esc(best.pos)}">${esc(abbrPos(best.pos))} <span class="raw">#${best.rank}</span></td></tr>`;
   }).join("");
   box.innerHTML = `<section class="card"><h2>${esc(team)} picks <span class="tag">(${picks.length})</span></h2>
     <div class="tablewrap"><table>${head}${rows}</table></div>
@@ -927,6 +940,14 @@ function suggest(mode) {
   const shortage = pos => demand[pos] ? Math.min(1, Math.max(0, 2 - supply[pos] / demand[pos])) : 0;
   // how many of this team's remaining spots have to come from above the line
   const aboveNeeded = belowLeft === Infinity ? 0 : Math.max(0, spotsLeft - belowLeft);
+  // Height matters most at the net: how much it counts per position, against the average of who is left for it.
+  const HEIGHT_COUNTS = { middle: 1, opposite: .8, outside: .6 };
+  const heightW = pos => HEIGHT_COUNTS[posKey(pos)] || 0;
+  const avgHeight = {};
+  poss.forEach(pos => {
+    const hs = heightW(pos) ? pool.filter(q => anyPos || listsPos(q, pos)).map(q => inchesOf(q.height)).filter(h => h !== null) : [];
+    avgHeight[pos] = hs.length ? hs.reduce((a, b) => a + b, 0) / hs.length : null;
+  });
   const rows = [];
   for (const c of pool) {
     if (!mayPick(c)) continue;
@@ -951,9 +972,11 @@ function suggest(mode) {
       // scarce positions rise, more so the more of the team's spots must come from above the line
       if (!below(c) && open > 0 && !full) u *= 1 + (0.1 + 0.1 * (spotsLeft ? aboveNeeded / spotsLeft : 0)) * shortage(pos);
       if (flex.length) u *= 1.05;   // could cover another open spot too
+      const h = inchesOf(c.height), hgt = heightW(pos) && h !== null && avgHeight[pos] !== null ? { h, avg: avgHeight[pos], w: heightW(pos) } : null;
+      if (hgt) u *= 1 + .05 * hgt.w * Math.min(1, Math.max(0, (hgt.h - hgt.avg) / 4));   // up to 5% for being well above the average
       const subs = subsFor(c, pos);
       if (subs) u *= 0.9 + 0.1 * Math.min(subs.length, 3) / 3;   // a small mark-down when fewer than three could cover them
-      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u, subs, shift, flex };
+      if (!best || u > best.u) best = { c, pos, pl, s, rank, cands, wait, regret, open, full, u, subs, shift, flex, hgt };
     }
     if (best) rows.push(best);
   }
@@ -982,6 +1005,8 @@ function suggestReasons(r, S) {
   if (next.length) add("info", `If you take them, expected next: ${next.map(x => `${esc(x.p.name)} <span class="raw">(${esc(x.team)})</span>`).join(", ")}${S.gap > 6 ? ` and ${S.gap - 6} more` : ""}.`);
   if (S.anyPos) add(r.pl ? "info" : "bad", r.pl ? `Also lists ${esc(r.pos)} (${PREF_NAME[r.pl].toLowerCase()}).` : `Does not list ${esc(r.pos)} (listed: ${esc([c.primary, c.secondary].filter(Boolean).join(" / ") || "none")}), so this ignores their preference.`);
   else add(r.pl === 1 ? "good" : "info", `Lists ${esc(r.pos)} as ${PREF_NAME[r.pl].toLowerCase()}${r.pl === 3 ? " (happy to play anywhere)" : ""}.`);
+  if (r.hgt) { const d = r.hgt.h - r.hgt.avg, avg = feetIn(Math.round(r.hgt.avg));
+    add(d >= 2 ? "good" : d <= -2 ? "warn" : "info", `Height: ${esc(c.height)}, ${d >= 2 ? "taller than" : d <= -2 ? "shorter than" : "about the same as"} the average available ${esc(r.pos)} (${avg}), and height counts at this position.`); }
   if (S.below(c)) add("bad", `Below the line: uses one of your below-the-line picks (${S.belowLeft - 1} left after this).`);
   if (r.subs) { const cap = ((Math.floor(c.overall * 10 + 1e-6) * 10 + 9) / 100).toFixed(2), top = r.subs.slice(0, 3).map(q => `${esc(q.name)} <span class="raw">(${fmt(q.overall)})</span>`).join(", ");
     add(r.subs.length >= 3 ? "good" : r.subs.length ? "warn" : "bad", r.subs.length ? `Subs: ${r.subs.length} player${r.subs.length === 1 ? "" : "s"} likely left after the draft could cover them${S.anyPos ? "" : ` at ${esc(r.pos)}`} (rated up to ${cap}), led by ${top}.` : `Subs: nobody likely to be left after the draft could cover them${S.anyPos ? "" : ` at ${esc(r.pos)}`} (a sub must be rated ${cap} or lower).`); }
@@ -1066,7 +1091,7 @@ function renderSuggest() {
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
   const draftBtn = r => `<button class="primary sugDraft" data-i="${r.c.idx}" data-pos="${esc(r.pos)}">Draft ${S.team ? `to ${esc(S.team)} ` : ""}as ${esc(r.pos)}</button>`;
   // Each next-best row opens to the same explanation the top pick gets.
-  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}${r.open > 0 && !r.full ? "" : `<span class="badge warnb" title="That position is already filled, so this is a bench-level pick">Depth</span>`}${r.regret >= 0.25 ? `<span class="badge warnb" title="Pass now and the best you would likely still get at this position scores this much lower">Wait costs ${r.regret.toFixed(2)}</span>` : ""}</td><td>${esc(r.pos)}${prefBadge(r.pl)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="5">${photoTag(r.c)}<ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
+  const altRows = alts.map(r => { const open = openAlts.has(r.c.key); return `<tr class="alt" data-i="${r.c.idx}" title="Click for the full reasoning"><td class="rank">${oRank(players[r.c.idx])}</td><td><button class="why" aria-expanded="${open}" aria-label="Explain this pick">${open ? "&#9662;" : "&#9656;"}</button> <a class="pname" data-i="${r.c.idx}">${esc(r.c.name)}</a>${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}${r.open > 0 && !r.full ? "" : `<span class="badge warnb" title="That position is already filled, so this is a bench-level pick">Depth</span>`}${r.regret >= 0.25 ? `<span class="badge warnb" title="Pass now and the best you would likely still get at this position scores this much lower">Wait costs ${r.regret.toFixed(2)}</span>` : ""}</td><td title="${esc(r.pos)}">${esc(abbrPos(r.pos))}${prefBadge(r.pl)}</td><td class="num">${scoreTag(r.s)}</td><td class="num">${r.c.overall === null ? "–" : fmt(r.c.overall)}</td><td class="num">${r.c.height ? esc(r.c.height) : "–"}</td></tr>` + (open ? `<tr class="altwhy"><td></td><td colspan="5">${photoTag(r.c)}<ul>${suggestReasons(r, S)}</ul>${draftBtn(r)}</td></tr>` : ""); }).join("");
   box.innerHTML = `<section class="card">${head}${status}
     <div class="sugtop"><div><div class="sugname"><a class="pname" data-i="${top.c.idx}">${esc(top.c.name)}</a> <span class="raw">at</span> <b>${esc(top.pos)}</b>${tag(top)}</div>
       <ul>${suggestReasons(top, S)}</ul>${REASON_KEY}</div>
@@ -1084,7 +1109,7 @@ function renderTeams() {
   const src = sheetTeamsIgnored && onSheet ? teamSource || (picksMade() ? "draft" : "sheet") : "draft";
   const current = viewTeam();
   const members = n => src === "sheet" ? players.filter(p => p.sheetTeam === n) : teamMembers(n);
-  const row = (p, under) => `<div${under ? ` class="below" title="Below the line (rated ${fmt(p.overall)})"` : ""}><a class="pname" data-i="${p.idx}">${esc(p.name)}${p.captain ? ` <span class="badge warnb" title="Captain">C</span>` : ""}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(roleOf(p.key))}</span>` : `<span class="raw">${esc(p.primary || "")}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
+  const row = (p, under) => `<div${under ? ` class="below" title="Below the line (rated ${fmt(p.overall)})"` : ""}><a class="pname" data-i="${p.idx}">${esc(p.name)}${p.captain ? ` <span class="badge warnb" title="Captain">C</span>` : ""}</a>${roleOf(p.key) ? `<span class="role-set" title="Role you set or drafted them for. Listed: ${esc([p.primary, p.secondary].filter(Boolean).join(" / ") || "none")}">${esc(abbrPos(roleOf(p.key)))}</span>` : `<span class="raw">${esc(abbrPos(p.primary || ""))}</span>`}<span class="raw">#${oRank(p)}</span><span class="raw">${p.height ? esc(p.height) : "&ndash;"}</span></div>`;
   const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
   const card = (n, i, cut) => { const m = members(n); return `<div class="team${n === current ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: see its roster and suggestions, and draft for it">${esc(n)}</button> <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(p => row(p, p.overall !== null && p.overall < cut)).join("") || `<span class="raw">No players yet</span>`}</div>`; };
   const open = openDivs || new Set([activeDivision()]);
@@ -1164,7 +1189,7 @@ async function importDraft(file) {
     if (s.kind !== FILE_KIND || !Array.isArray(s.players) || !s.players.length) throw new Error("That file is not a draft exported from this page.");
     if (picksMade() && !confirm("Replace the draft on screen with the one in this file?")) return;
     const text = v => String(v ?? ""), number = v => typeof v === "number" && isFinite(v) ? v : null;
-    players = s.players.map((p, idx) => ({ idx, captain: !!p.captain, photo: photoUrl(p.photo), name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary), secondary: text(p.secondary),
+    players = s.players.map((p, idx) => ({ idx, captain: !!p.captain, photo: photoUrl(p.photo), name: text(p.name), key: text(p.key), team: text(p.team), sheetTeam: text(p.sheetTeam), origTeam: text(p.origTeam), division: text(p.division), overall: number(p.overall), height: text(p.height), primary: text(p.primary) || "No Preference", secondary: text(p.secondary) || "No Preference",
       skills: Object.fromEntries(SKILLS.map(k => [k, number(p.skills?.[k])])) }));
     sheetTeamsIgnored = !!s.teamsIgnored; league = s.league || []; renames = s.renames || {}; leagueSig = s.leagueSig || "";
     matrix = s.matrix || matrix; matrixSource = s.matrixSource || "imported file";
