@@ -104,3 +104,5 @@ The Overall card runs the full width and shows each player's listed positions, h
 A blank Primary or Secondary position counts as *No Preference*.
 
 Suggestions give a small boost (up to 5%) to players well above the average height of who is left, at Middle Blocker, Opposite and Outside; Setter and Libero ignore height.
+
+*Hide non-preferred positions* (Lists card) limits each position list to players who list that position.
