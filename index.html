@@ -970,7 +970,7 @@ function suggest(mode) {
       const open = openAt[pos] ? Math.max(1, needs[pos] - filled[pos]) : 0, full = spotsLeft <= 0,
         shift = openAt[pos] || [], flex = poss.filter(q => q !== pos && openAt[q] && listsPos(c, q)), regret = gap ? Math.max(0, s - wait) : 0;   // no picks in between: nothing is lost by waiting
       const ovN = c.overall === null || !maxOv ? s : c.overall / maxOv * topScale;
-      let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.93, 3: 0.88 }[pl] ?? 1)) * (0.8 * s + 0.2 * ovN + 0.75 * regret);
+      let u = (open > 0 && !full ? 1 : 0.3) * (anyPos ? 1 : ({ 1: 1, 2: 0.97, 3: 0.97 }[pl] ?? 1)) * (0.83 * s + 0.17 * ovN + 0.75 * regret);
       if (below(c) && aboveNeeded > 0) u *= belowLeft === 1 ? 0.88 : 0.93;   // costs more when it is the last one
       // scarce positions rise, more so the more of the team's spots must come from above the line
       if (!below(c) && open > 0 && !full) u *= 1 + (0.1 + 0.1 * (spotsLeft ? aboveNeeded / spotsLeft : 0)) * shortage(pos);
@@ -1343,7 +1343,7 @@ $("suggest").addEventListener("click", e => {
 // Looks for one-for-one and two-for-two swaps with the other teams in the division. A team is worth its best possible
 // starting lineup (scaled position scores) plus a quarter of its overall ratings, so both sides can come out ahead.
 let tradeOpen = false, tradeShown = 0, tradeUndo = null, tradeDone = "";
-const FIT = { 1: 1, 2: .93, 3: .88 };
+const FIT = { 1: 1, 2: .97, 3: .97 };
 
 function tradeContext() {
   const poss = Object.keys(matrix), acceptNP = $("acceptNoPref").checked;
