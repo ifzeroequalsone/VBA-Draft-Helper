@@ -194,7 +194,7 @@
       <legend>Ratings</legend>
       <label><input id="normOn" type="checkbox" checked> Normalize to a <input id="normTo" type="number" min="1" step="0.5" value="7"> point scale</label>
       <label>Reference for each skill
-        <select id="normRef"><option value="1">highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select></label>
+        <select id="normRef"><option value="1">Highest rating</option><option value="0.99" selected>99th percentile</option><option value="0.95">95th percentile</option></select></label>
       <label><input id="normCap" type="checkbox"> Cap at the top of the scale</label>
       <span class="tag" id="normNote"></span>
       <label title="Show each scaled score as a division tag (Elite 6+, Advanced 5-6, Power 4-5, Skilled 3-4, Competitive 2-3, Intermediate 1-2, Social under 1) followed by the score. Uses a 7-point scale, so it is rescaled if you normalize to something else."><input id="divTags" type="checkbox"> Show scores as divisions</label>
@@ -202,16 +202,16 @@
     <fieldset class="group">
       <legend>Lists</legend>
       <label>Show top <input id="topN" type="number" min="1" max="100" value="10"> per position</label>
-      <label id="minPrefRow" title="Only used when Hide non-preferred positions is off. If a list has fewer primary/secondary/no-preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
-      <label title="When on, each position list only shows players who list that position (primary, secondary, or no preference if accepted below). Players who do not are left out, however well they score."><input id="onlyPref" type="checkbox" checked> Hide non-preferred positions</label>
-      <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept no preference as a position</label>
+      <label id="minPrefRow" title="Only used when Hide non-preferred positions is off. If a list has fewer primary, secondary or No Preference players for its position than this, the next best-rated available ones are added below it.">Minimum preferred players <input id="minPref" type="number" min="0" max="20" value="1"></label>
+      <label title="When on, each position list only shows players who list that position (primary, secondary, or No Preference if accepted below). Players who do not are left out, however well they score."><input id="onlyPref" type="checkbox" checked> Hide non-preferred positions</label>
+      <label title="When on, players whose primary position is No Preference count as preferred for every position when filling the minimum-preferred slots. Turn off to only count players who actually list the position."><input id="acceptNoPref" type="checkbox" checked> Accept No Preference as a position</label>
     </fieldset>
     <fieldset class="group">
       <legend>Display</legend>
       <label title="Uncheck to hide players under the cut-off rating from the lists (e.g. once you have drafted all you want from below the line). Only applies when a cut-off is set; search and the team picks table are unaffected."><input id="showBelow" type="checkbox" checked> Show players below the line</label>
       <label><input id="showSkills" type="checkbox"> Show skill ratings</label>
       <label><input id="showPrimary" type="checkbox" checked> Show listed positions</label>
-      <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No pref</span></span></label>
+      <label><input id="highlight" type="checkbox" checked> Highlight preferred position <span class="legend"><span class="badge b1">Primary</span><span class="badge b2">Secondary</span><span class="badge b3">No Pref</span></span></label>
     </fieldset>
     <fieldset class="group">
       <legend>Team composition</legend>
@@ -224,7 +224,7 @@
       <input id="search" placeholder="Search by name or overall rank (e.g. 12) to see a player card…" autocomplete="off">
       <div id="sresults" hidden></div>
     </div>
-    <button id="sugPref" class="primary" title="Best next pick for the selected team: counts who it has, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or no preference).">Suggest a player</button>
+    <button id="sugPref" class="primary" title="Best next pick for the selected team: counts who it has, who is left, your roster needs and your below-the-line allowance, and only considers players for positions they list (primary, secondary, or No Preference).">Suggest a player</button>
     <button id="sugAny" title="Same, but ignores which positions players list: it picks purely on how well they would fill your needs at any position.">Suggest (ignore preferences)</button>
     <button id="resetDraft" title="Clear every drafted player so a new draft can start.">Reset draft</button>
     <button id="sugTrade" class="primary" title="Swaps with other teams in the division that would improve the selected team.">Suggest a trade</button>
@@ -476,7 +476,7 @@ const abbrPos = s => String(s ?? "").split(" / ").map(x => POS_SHORT[posKey(x)] 
 // 1 = primary, 2 = secondary, 3 = no preference (primary is "No Preference": happy to play anywhere), 0 = neither.
 const isNoPref = s => /^(no preference|none|any|anywhere)$/.test(norm(s));
 function prefLevel(p, pos) { const k = posKey(pos); return !k ? 0 : posKey(p.primary) === k ? 1 : posKey(p.secondary) === k ? 2 : isNoPref(p.primary) ? 3 : 0; }
-const PREF_NAME = { 1: "Primary", 2: "Secondary", 3: "No pref" };
+const PREF_NAME = { 1: "Primary", 2: "Secondary", 3: "No Pref" };
 const prefBadge = pl => pl ? `<span class="badge b${pl}"${pl === 3 ? ` title="Listed No Preference: willing to play any position, so counted as preferred for every list"` : ""}>${PREF_NAME[pl]}</span>` : "";
 
 // Division tags: a scaled score on the 7-point scale maps to a division; the tag ends with the score itself.
@@ -541,7 +541,7 @@ function renderResults() {
     const formula = SKILLS.filter(s => +w[s]).map(s => `${s} ×${w[s]}`).join(" · ");
     const head = `<tr><th></th><th>Player</th>${showSk ? SKILLS.map(s => `<th class="num">${s.slice(0,3)}</th>`).join("") : ""}<th class="num">Score</th></tr>`;
     const cols = 3 + (showSk ? SKILLS.length : 0);
-    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or no preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have no preference" : "") : "one who lists it" + (acceptNP ? " or has no preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${oRank(players[r.p.idx])}</td>
+    const body = rows.map(r => { const isExtra = extras.includes(r), pl = (hl || isExtra) ? prefLevel(r.p, pos) : 0, below = useCut && r.p.overall !== null && r.p.overall < cut; return (isExtra && r === extras[0] ? `<tr class="gap"><td colspan="${cols}">${have ? `Only ${have} ${esc(pos)} (primary, secondary${acceptNP ? " or No Preference" : ""}) in the top ${n}.` : `No ${esc(pos)} (primary, secondary${acceptNP ? " or No Preference" : ""}) in the top ${n}.`} Next best-rated ${extras.length > 1 ? extras.length + " who list it" + (acceptNP ? " or have No Preference" : "") : "one who lists it" + (acceptNP ? " or has No Preference" : "")}:</td></tr>` : "") + `<tr class="${pl ? "pref-" + pl : ""} ${below ? "below" : ""}" title="Raw score ${r.raw.toFixed(2)}"><td class="rank">${oRank(players[r.p.idx])}</td>
       <td><a class="pname" data-i="${r.p.idx}">${esc(r.p.name)}</a>${prefBadge(pl)}${below ? `<span class="badge bl">Below the line</span>` : ""}${showPrim && r.p.primary ? `<div class="tag">${esc(abbrPos(r.p.primary))}${r.p.secondary ? " / " + esc(abbrPos(r.p.secondary)) : ""}</div>` : ""}</td>
       ${showSk ? SKILLS.map(s => `<td class="num">${fmt(r.p.skills[s])}</td>`).join("") : ""}
       <td class="num score">${scoreTag(r.s)}${useCut && r.p.overall !== null ? `<div class="raw">rating ${fmt(r.p.overall)}</div>` : ""}<div class="raw">${r.p.height ? esc(r.p.height) : "–"}</div></td></tr>`; }).join("");
@@ -555,7 +555,7 @@ renderSuggest();
 renderTeams();
 }
 
-// Sixth card: the sheet's overall Rating on its own, no position weighting (so no scaling and no preference tags).
+// Sixth card: the sheet's overall rating on its own, no position weighting (so no scaling and No Preference tags).
 // The Overall card scrolls without paging: rows are added as you near the bottom of it.
 let overallShown = 0, overallRows = [], overallRow = null;
 function fillOverall(box) {
@@ -1016,7 +1016,7 @@ function suggestReasons(r, S) {
   if (c.overall !== null) add("info", `Overall rating ${fmt(c.overall)} (#${orank} of ${players.length}).`);
   return L.join("");
 }
-const REASON_KEY = `<div class="why-key"><span class="good">in favour</span><span class="warn">weigh it</span><span class="bad">against</span><span class="info">background</span></div>`;
+const REASON_KEY = `<div class="why-key"><span class="good">In favour</span><span class="warn">Weigh it</span><span class="bad">Against</span><span class="info">Background</span></div>`;
 
 /* ---------- Photo freshness ---------- */
 // Airtable photo links carry their expiry (epoch milliseconds) in the address; a picture that fails to load counts as stale too.
@@ -1088,7 +1088,7 @@ function renderSuggest() {
   const head = `<div class="pc-head"><h2>${title}</h2><button id="sugClose">Close</button></div>`;
   if (!S.rows.length) {
     const onlyBelow = S.belowLeft <= 0 && players.some(p => isAvailable(p) && S.below(p));
-    box.innerHTML = `<section class="card">${head}${status}<div class="tag">${onlyBelow ? "Everyone left who fits is below the line and your below-the-line allowance is used up. Raise “Below-the-line picks allowed” or lower the cut-off to see more." : `No eligible player is left${S.anyPos ? "" : " who lists a position you can use. Try “Suggest (ignore preferences)”"}.`}</div></section>`; return;
+    box.innerHTML = `<section class="card">${head}${status}<div class="tag">${onlyBelow ? "Everyone left who fits is below the line and your below-the-line allowance is used up. Raise “Below-line picks” or lower the cut-off to see more." : `No eligible player is left${S.anyPos ? "" : " who lists a position you can use. Try “Suggest (ignore preferences)”"}.`}</div></section>`; return;
   }
   const top = S.rows[0], alts = S.rows.slice(1, 7);
   const tag = r => `${prefBadge(r.pl)}${S.below(r.c) ? `<span class="badge bl">Below the line</span>` : ""}`;
@@ -1116,7 +1116,7 @@ function renderTeams() {
   const tool = (act, label, title) => `<button class="tool" data-act="${act}" title="${title}" aria-label="${title}">${label}</button>`;
   const card = (n, i, cut) => { const m = members(n); return `<div class="team${n === current ? " now" : ""}" draggable="true" data-team="${esc(n)}" title="Drag to change the draft order or move to another division"><h3><span class="raw">${i + 1}.</span> <button class="draftFor" data-team="${esc(n)}" title="Jump on this team: see its roster and suggestions, and draft for it">${esc(n)}</button> <span class="raw">${m.length}</span> ${tool("renameTeam", "&#9998;", "Rename team")}${tool("delTeam", "&times;", "Delete team")}</h3>${m.map(p => row(p, p.overall !== null && p.overall < cut)).join("") || `<span class="raw">No players yet</span>`}</div>`; };
   const open = openDivs || new Set([activeDivision()]);
-  const body = divisions().map(g => `<details class="divgroup" data-div="${esc(g.name)}"${open.has(g.name) ? " open" : ""}><summary>${esc(g.name)} <span class="raw">${g.teams.length} team${g.teams.length === 1 ? "" : "s"}</span> ${tool("renameDiv", "&#9998;", "Rename division")}${tool("delDiv", "&times;", "Delete division")} <button class="addTeam" data-act="addTeam">+ Add team</button> <span class="divcut"><label title="Players in this division whose overall Rating is under this are below the line. Starts at the 30th-highest undrafted rating; clear it to turn it off.">Cut-off<input data-set="cut" type="number" step="0.05" min="0" placeholder="off" value="${esc(String(g.cut ?? defaultCut))}"></label><label title="How many below-the-line players each team in this division may draft.">Below-line picks<input data-set="below" type="number" min="0" max="30" value="${belowOf(g)}"></label></span></summary><div class="teamgrid">${g.teams.map((n, i) => card(n, i, cutOf(g))).join("")}</div></details>`).join("");
+  const body = divisions().map(g => `<details class="divgroup" data-div="${esc(g.name)}"${open.has(g.name) ? " open" : ""}><summary>${esc(g.name)} <span class="raw">${g.teams.length} team${g.teams.length === 1 ? "" : "s"}</span> ${tool("renameDiv", "&#9998;", "Rename division")}${tool("delDiv", "&times;", "Delete division")} <button class="addTeam" data-act="addTeam">+ Add team</button> <span class="divcut"><label title="Players in this division whose overall rating is under this are below the line. Starts at the 30th-highest undrafted rating; clear it to turn it off.">Cut-off<input data-set="cut" type="number" step="0.05" min="0" placeholder="off" value="${esc(String(g.cut ?? defaultCut))}"></label><label title="How many below-the-line players each team in this division may draft.">Below-line picks<input data-set="below" type="number" min="0" max="30" value="${belowOf(g)}"></label></span></summary><div class="teamgrid">${g.teams.map((n, i) => card(n, i, cutOf(g))).join("")}</div></details>`).join("");
   const pick = sheetTeamsIgnored && onSheet ? `<label>Show <select id="teamSrc"><option value="sheet"${src === "sheet" ? " selected" : ""}>rosters from the sheet</option><option value="draft"${src === "draft" ? " selected" : ""}>this draft</option></select></label>` : "";
   box.innerHTML = `<section class="card"><div class="pc-head"><h2>Teams</h2><button data-act="addDiv">+ Add division</button></div>${pick}${body}</section>`;
 }/* ---------- Player card ---------- */
