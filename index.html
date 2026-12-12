@@ -1516,6 +1516,9 @@ $("trade").addEventListener("click", e => {
   const a = e.target.closest("a.pname"); if (a) { selectPlayer(+a.dataset.i); return; }
   const row = e.target.closest("tr.alt"); if (row) { tradeShown = +row.dataset.t; renderTrade(); }
 });
+// The minimum only matters when non-preferred players are shown; set this at load too, before any sheet is in.
+const syncMinPref = () => { $("minPrefRow").style.display = $("onlyPref").checked ? "none" : ""; };
+$("onlyPref").addEventListener("change", syncMinPref); window.addEventListener("pageshow", syncMinPref); syncMinPref();
 matrixSource = matrixSourceInit;
 renderMatrix();
 </script>
