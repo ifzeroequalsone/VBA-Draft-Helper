@@ -85,6 +85,7 @@
   #results .card.allcard { display:flex; flex-direction:column; grid-column:1 / -1; } .allcard .scroller { flex:1 1 0; height:0; min-height:640px; overflow:auto; overscroll-behavior:contain; margin:0 -1.25rem; } #results .allcard .scroller table { margin:0; width:100%; } .allcard thead th { position:sticky; top:0; z-index:1; background:var(--brand); } #teamview .pc-head h2 { color:#fff; }
   .card h2 { margin:0 0 .15rem; font-size:1.15rem; font-weight:800; color:var(--brand); }
   .card .formula { color:var(--mute); font-size:.78rem; margin-bottom:.7rem; }
+  .pcmeta { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.7rem; } .pcmeta .pcleft { display:flex; flex-wrap:wrap; gap:.5rem 1.2rem; align-items:center; } .pcrank { font-size:.95rem; font-weight:600; opacity:.8; margin-left:.4rem; } .pcmeta .overall { margin:0; } .pcmeta .prefs { display:flex; flex-wrap:wrap; gap:.4rem; } .pcmeta .badge { font-size:.8rem; padding:3px 12px; margin:0; } .pcheight { font-size:2.2rem; font-weight:800; line-height:1; color:var(--brand); white-space:nowrap; }
   .card table { margin:0 -1.25rem; width:calc(100% + 2.5rem); }
   .card .tablewrap { margin:0 -1.25rem; } .card .tablewrap table { margin:0; width:100%; }
   .card th:first-child, .card td:first-child { padding-left:1.25rem; }
@@ -1146,9 +1147,9 @@ function renderCard() {
       <td class="num">${raw.toFixed(2)}</td><td class="num">${scoreTag(mine)}</td><td class="num"><b>#${rank}</b> <span class="raw">of ${players.length}</span></td></tr>`;
   }).join("");
   const listed = [p.primary, p.secondary].filter(Boolean).map(esc).join(" / ");
-  box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}</h2><button id="closeCard">Close</button></div>
-    ${photoTag(p)}<div class="formula">${[listed ? `Listed: ${listed}` : "", p.height ? `Height: ${esc(p.height)}` : ""].filter(Boolean).join(" &middot; ")}</div>
-    ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b> <span class="raw">#${orank} of ${players.length} (from the sheet)</span>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}
+  box.innerHTML = `<div class="backdrop"><section class="card pcard" role="dialog" aria-modal="true"><div class="pc-head"><h2>${esc(p.name)}${p.overall !== null ? ` <span class="pcrank" title="Overall rank of ${players.length} players on the sheet">#${orank}</span>` : ""}</h2><button id="closeCard">Close</button></div>
+    ${photoTag(p)}<div class="pcmeta"><div class="pcleft"><div class="prefs">${[[p.primary, 1], [p.secondary, 2]].filter(([v], k, a) => v && !(k === 1 && isNoPref(v) && isNoPref(a[0][0]))).map(([v, n]) => `<span class="badge ${isNoPref(v) ? "b3" : "b" + n}" title="${n === 1 ? "Primary" : "Secondary"} position">${esc(v)}</span>`).join("")}</div>
+    ${p.overall !== null ? `<div class="overall">Overall rating <b>${fmt(p.overall)}</b>${calc.useCut && p.overall < calc.cut ? `<span class="badge bl">Below the line</span>` : ""}</div>` : ""}</div>${p.height ? `<div class="pcheight" title="Height">${esc(p.height)}</div>` : ""}</div>
     <div class="draftbox">${p.team
       ? `<span class="badge bu">On team</span> <b>${esc(p.team)}</b> &mdash; already on a team, so not eligible to be drafted.`
       : drafted.has(p.key)
